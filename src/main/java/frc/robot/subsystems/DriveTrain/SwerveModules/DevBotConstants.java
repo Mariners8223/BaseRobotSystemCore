@@ -4,32 +4,34 @@ import com.pathplanner.lib.config.ModuleConfig;
 
 import edu.wpi.first.math.system.plant.DCMotor;
 import edu.wpi.first.math.trajectory.TrapezoidProfile;
+import frc.util.FFGains;
 import frc.util.PIDFGains;
 
 public enum DevBotConstants {
     FRONT_LEFT(60, 5, 9,
             false, true, -0.2188,
-            new PIDFGains(50, 0, 0), //Drive motor PID
-            new PIDFGains(25, 20, 0, 0, 0.001, 0.05), //Steer motor PID
-            0.12069, 2.4564, 0.50368, 0.40371, 1.7422, 0.25834),
+            new PIDFGains(50, 0, 0, new FFGains(0.12069, 2.4564, 0.50368)),               //Drive motor PID + FF (kS, kV, kA)
+            new PIDFGains(25, 20, 0, new FFGains(0.40371, 1.7422, 0.25834), 0.001, 0.05), //Steer motor PID + FF (kS, kV, kA)
+            0.12069, 2.4564, 0.50368, 0.40371, 1.7422, 0.25834),                          //sim motor model: drive kS,kV,kA, steer kS,kV,kA
 
     FRONT_RIGHT(7, 4, 11,
-    true, true, 0.373,
-            new PIDFGains(50, 0, 0), //Drive motor PID
-            new PIDFGains(25, 20, 0, 0,  0.001, 0.05), //Steer motor PID
+            true, true, 0.373,
+            new PIDFGains(50, 0, 0, new FFGains(0.045019, 2.4174, 0.76547)),
+            new PIDFGains(25, 20, 0, new FFGains(0.3149, 1.7429, 0.10638), 0.001, 0.05),
             0.045019, 2.4174, 0.76547, 0.3149, 1.7429, 0.10638),
 
-    BACK_LEFT(32, 12, 14, false, true, 0.029,
-            new PIDFGains(50, 0, 0), //Drive motor PID
-            new PIDFGains(25, 20, 0, 0, 0.001, 0.05), //Steer motor PID
+    BACK_LEFT(32, 12, 14,
+            false, true, 0.029,
+            new PIDFGains(50, 0, 0, new FFGains(0.061361, 2.5147, 0.54424)),
+            new PIDFGains(25, 20, 0, new FFGains(0.35616, 1.6894, 0.1793), 0.001, 0.05),
             0.061361, 2.5147, 0.54424, 0.35616, 1.6894, 0.1793),
 
     BACK_RIGHT(33, 22, 50,
-    true, true, -0.2392,
+            true, true, -0.2392,
+            new PIDFGains(50, 0, 0, new FFGains(0.16489, 2.4765, 0.35734)),
+            new PIDFGains(25, 20, 0, new FFGains(0.37585, 1.7989, 0.12709), 0.001, 0.05),
+            0.16489, 2.4765, 0.35734, 0.37585, 1.7989, 0.12709);  
 
-            new PIDFGains(50, 0, 0), //Drive motor PID
-            new PIDFGains(25, 20, 0, 0, 0.001, 0.05), //Steer motor PID
-            0.16489, 2.4765, 0.35734, 0.37585, 1.7989, 0.12709);
 
     public static final double DRIVE_GEAR_RATIO = 6.75;
     public static final double STEER_GEAR_RATIO = 12.8;
@@ -131,6 +133,7 @@ public enum DevBotConstants {
      * units are volts per radian per second squared (V/rad/s^2)
      */
     public final double STEER_KA;
+
 
     DevBotConstants(int DRIVE_MOTOR_ID, int STEER_MOTOR_ID, int ABSOLUTE_ENCODER_ID, boolean driveInverted,
                      boolean steerInverted, double absZeroOffset, PIDFGains driveMotorPID, PIDFGains steerMotorPID,

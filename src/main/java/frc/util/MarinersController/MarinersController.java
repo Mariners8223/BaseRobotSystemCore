@@ -7,13 +7,14 @@ import edu.wpi.first.wpilibj.Alert;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.RobotState;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
+import frc.util.FFController;
+import frc.util.FFGains;
 import frc.util.PIDFGains;
 import org.littletonrobotics.junction.AutoLog;
 import org.littletonrobotics.junction.Logger;
 
 import java.util.Objects;
 import java.util.concurrent.locks.ReentrantLock;
-import java.util.function.Function;
 
 /**
  * A class to control a motor controller
@@ -27,6 +28,7 @@ import java.util.function.Function;
  * @see MarinersMeasurements
  * @see PIDController
  * @see TrapezoidProfile
+ * @see FFController
  */
 public abstract class MarinersController {
 
@@ -122,6 +124,27 @@ public abstract class MarinersController {
         MOTOR
     }
 
+    /** The type of gravity compensation used by the feedforward controller.
+    */
+    public enum GravityType {
+        /**
+        * No gravity compensation is applied.
+        */
+        NONE,
+
+        /**
+        * Gravity compensation for an elevator.
+        * The gravity compensation is constant regardless of position.
+        */
+        ELEVATOR,
+
+        /**
+        * Gravity compensation for an arm.
+        * The gravity compensation changes based on the arm's angle.
+        */
+        ARM
+    }
+ 
     @AutoLog
     public static class BaseControllerInputs {
         public double position = 0;
@@ -181,9 +204,14 @@ public abstract class MarinersController {
     private PIDController pidController;
 
     /**
-     * The feed forward function used for the controller
+    * The FF controller used for the controller
+    */
+    private FFController ffController;
+
+    /**
+     * The feed forward variable used for calculating the output
      */
-    protected Function<Double, Double> feedForward;
+    private volatile double feedForward = 0;
 
     /**
      * The profile used for the controller
@@ -282,11 +310,6 @@ public abstract class MarinersController {
     private double arbitraryFeedForward = 0;
 
     /**
-     * the voltage needed to overcome static friction
-     */
-    private double motorKs = 0;
-
-    /**
      * runs the controller
      */
     public void runController() {
@@ -346,7 +369,7 @@ public abstract class MarinersController {
                 case Velocity, ProfiledVelocity -> measurements.getVelocity();
                 default -> 0;
             };
-
+            
             //check if needed to wrap the position
             if (wrappingMinMax != null && controlMode.isPositionControl()) {
                 setpoint.position = calculatePositionWrapping(measurement, setpoint.position);
@@ -354,12 +377,31 @@ public abstract class MarinersController {
                 if (controlMode == ControlMode.ProfiledPosition)
                     goal.position = calculatePositionWrapping(measurement, goal.position);
             }
+            // save the velocity BEFORE the profile changes it (needed to calculate acceleration)
+            double lastProfileVelocity = setpoint.velocity;
 
             //calculate the motion profile
             if (controlMode.needMotionProfile()) setpoint = profile.calculate(1 / RUN_HZ, setpoint, goal);
-
+        
             //calculate the feed forward
-            double feedForward = arbitraryFeedForward + this.feedForward.apply(measurement) * setpoint.position;
+            if (ffController != null) {
+                    feedForward = switch (controlMode) {
+                    // go to a position, no planned speed → only kS to beat friction
+                    case Position -> ffController.calculateStatic(setpoint.position - measurement);
+
+                    // go to a position smoothly → v from the profile, a = change in v per loop
+                    case ProfiledPosition -> ffController.calculate(setpoint.velocity, (setpoint.velocity - lastProfileVelocity) / dt, measurement);
+
+                    // drive at a speed → v is stored in setpoint.position, a comes from the caller
+                    case Velocity -> ffController.calculate( setpoint.position, arbitraryFeedForward, measurements.getPosition());
+
+                    // speed up smoothly → everything one level up: position = v, velocity = a
+                    case ProfiledVelocity -> ffController.calculate(setpoint.position,setpoint.velocity, measurements.getPosition());
+
+                    default -> 0;
+                };
+                
+            }
 
             //if using a built-in controller, sends the output to the motor controller
             if (location == ControllerLocation.MOTOR) {
@@ -367,21 +409,8 @@ public abstract class MarinersController {
                 return;
             }
 
-            // calculate the output of the pid controller
-            output = pidController.calculate(measurement, setpoint.position);
-
-            // if the pid controller is at the setpoint, set the output to the feed forward
-            if (pidController.atSetpoint()) {
-                output = feedForward;
-            } else {
-                double staticForce = switch (controlMode) {
-                    case Position, ProfiledPosition -> Math.signum(setpoint.position - measurement) * motorKs;
-                    case Velocity, ProfiledVelocity -> Math.signum(setpoint.position) * motorKs;
-                    default -> 0;
-                };
-
-                output += feedForward + staticForce;
-            }
+            //calculate the output of the pid controller + feedForward 
+            output = pidController.calculate(measurement, setpoint.position) + feedForward;
 
             if (Math.abs(output) <= motorVoltageDeadBand) {
                 output = 0;
@@ -796,17 +825,32 @@ public abstract class MarinersController {
 
         pidController = gains.createPIDController();
         setPIDFMotor(gains);
-
-        feedForward = (measurement) -> gains.getF();
+        if (gains.getFGains() != null) setFF(gains.getFGains());
     }
 
     protected abstract void setPIDFMotor(PIDFGains gains);
 
     /**
-     * sets the current limit and current threshold for the motor
-     * @param currentLimit the output current soft limit (will try to avoid going above)
-     * @param currentThreshold the current draw the motor will shut off after drawing (can be lower than limit)
-     */
+    * sets the ff gains of the controller
+    *
+    * @param gains the ff gains of the controller
+    * @throws IllegalArgumentException if the gains are null
+    */
+    private void setFF(FFGains gains) {
+        Objects.requireNonNull(gains, "Gains cannot be null");
+
+        ffController = gains.createFFController();
+        setFFMotor(gains);
+    }
+
+    /** pushes the ff gains to the motor (only motors that support it override this) */
+    protected void setFFMotor(FFGains gains) {};
+
+    /**
+    * sets the current limit and current threshold for the motor
+        @param currentLimit the output current soft limit (will try to avoid going above)
+    * @param currentThreshold the current draw the motor will shut off after drawing (can be lower than limit)
+    */
     public abstract void setCurrentLimits(int currentLimit, int currentThreshold);
 
     /**
@@ -864,16 +908,6 @@ public abstract class MarinersController {
         try (Alert alert = new Alert(send, Alert.AlertType.kWarning)) {
             alert.set(true);
         }
-    }
-
-    /**
-     * sets the static feed forward of the controller
-     * (the voltage needed to overcome static friction)
-     *
-     * @param feedForward the voltage needed to overcome static friction (positive value)
-     */
-    public void setStaticFeedForward(double feedForward) {
-        this.motorKs = feedForward;
     }
 
     /**
@@ -940,7 +974,7 @@ public abstract class MarinersController {
      * @param gains       the pid gains of the controller (F is ignored)
      * @param feedForward the function that calculates the feed forward of the controller based on the measurement
      */
-    public void setPIDF(PIDFGains gains, Function<Double, Double> feedForward) {
+    public void setPIDF(PIDFGains gains, Double feedForward) {
 
         Objects.requireNonNull(gains, "Gains cannot be null");
 
@@ -952,27 +986,25 @@ public abstract class MarinersController {
 
         setPIDFMotor(gains);
 
+        if (gains.getFGains() != null) {
+            setFF(gains.getFGains());
+        }
+
         this.feedForward = feedForward;
     }
-
     /**
-     * sets a feedForward (different from the static feed forward)
-     * is multiplied by the setpoint
-     *
-     * @param kF units should be Volts / reference units
-     */
-    public void setFeedForward(double kF) {
-        if (kF < 0) throw new IllegalArgumentException("feed forward should be greater then zero");
-
-        feedForward = (measurement) -> kF;
+    * gets the feedforward in a function
+    */
+    public double getFeedForward() {
+        return feedForward;
     }
-
     /**
      * sets the feedforward to a function
      *
      * @param feedForward should return the feedForward value (units are Volts / reference Units)
      */
-    public void setFeedForward(Function<Double, Double> feedForward) {
+    public void setFeedForward(double feedForward) {
+
         this.feedForward = feedForward;
     }
 
@@ -986,8 +1018,8 @@ public abstract class MarinersController {
      */
     public void startPIDTuning() {
         SmartDashboard.putData(name + "FeedForward", builder ->
-                builder.addDoubleProperty("feedForward", () -> feedForward.apply(0.0),
-                        (value) -> feedForward = (measurement) -> value));
+                builder.addDoubleProperty("feedForward", this::getFeedForward,
+                        null));
 
         isRunningPIDTuning = true;
 
@@ -1107,17 +1139,6 @@ public abstract class MarinersController {
      * @param deadBand the deadband of the motor in duty cycle
      */
     protected abstract void setMotorDeadBandDutyCycleMotor(double deadBand);
-
-    /**
-     * sets the deadband of the motor in voltage
-     * if the motor output is less than this value, the motor will not put out any power
-     * motors work in duty cycle, so this will convert the voltage to duty cycle (12 volts is 1)
-     *
-     * @param deadBand the deadband of the motor in voltage
-     */
-    public void setMotorDeadBandVoltage(double deadBand) {
-        setMotorDeadBandDutyCycle(deadBand / 12);
-    }
 
     /**
      * is the motor inverted

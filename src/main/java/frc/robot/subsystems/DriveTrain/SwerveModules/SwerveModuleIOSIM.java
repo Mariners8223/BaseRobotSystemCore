@@ -48,8 +48,6 @@ public class SwerveModuleIOSIM extends SwerveModuleIO {
 
         driveMotor.setPIDF(driveMotorPIDController);
 
-        driveMotor.setStaticFeedForward(DRIVE_KS);
-
         driveMotor.setFeedForward(DRIVE_KV);
 
         steerMotor = new MarinersSimMotor(name.name() + " Steer Motor", steerMotorModel,
@@ -76,7 +74,7 @@ public class SwerveModuleIOSIM extends SwerveModuleIO {
 
     @Override
     public void setDriveMotorReference(double reference, double accelerationFeedForward) {
-        driveMotor.setReference(reference, MarinersController.ControlMode.Velocity, accelerationFeedForward * DRIVE_KA);
+        driveMotor.setReference(reference, MarinersController.ControlMode.Velocity, accelerationFeedForward);
     }
 
     @Override

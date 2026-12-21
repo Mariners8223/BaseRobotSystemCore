@@ -27,13 +27,10 @@ public class SwerveModuleIODevBot extends SwerveModuleIO {
                 constants.DRIVE_MOTOR_PID,
                 DevBotConstants.DRIVE_GEAR_RATIO / DevBotConstants.WHEEL_CIRCUMFERENCE_METERS);
 
-        driveMotor.setFeedForward(constants.DRIVE_KV);
-
         driveMotor.setMotorInverted(constants.DRIVE_INVERTED);
 
         driveMotor.setCurrentLimits(DevBotConstants.DRIVE_MOTOR_CURRENT_LIMIT, DevBotConstants.DRIVE_MOTOR_CURRENT_THRESHOLD);
 
-        driveMotor.setMotorDeadBandVoltage(constants.DRIVE_KS);
 
         driveMotor.setProfile(DevBotConstants.DRIVE_CONSTRAINTS);
         //driveMotor.setMotorDeadBandVoltage(1);
@@ -46,8 +43,6 @@ public class SwerveModuleIODevBot extends SwerveModuleIO {
         steerMotor.setMotorIdleMode(true);
 
         steerMotor.setMotorInverted(constants.STEER_INVERTED);
-
-        steerMotor.setMotorDeadBandVoltage(constants.STEER_KS);
 
         steerMotor.enablePositionWrapping(-0.5, 0.5);
 
@@ -87,7 +82,7 @@ public class SwerveModuleIODevBot extends SwerveModuleIO {
     @Override
     public void setDriveMotorReference(double reference, double acceleration) {
         driveMotor.setReference(reference, MarinersController.ControlMode.Velocity,
-                acceleration * DRIVE_KA);
+                acceleration);
     }
 
     @Override
