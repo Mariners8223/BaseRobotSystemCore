@@ -25,7 +25,7 @@ public class FFGains {
         this._kA = kA;
         this._kG = kG;
         if (GravityType == null) {
-            throw new IllegalArgumentException("GravityType must be GravityType.NONE/GravityType.ELEVATOR/GravityType.ARM!");
+            throw new IllegalArgumentException("GravityType must be GravityType.NONE/GravityType.ELEVATOR/GravityType.PIVOT!");
         }
         this._GravityType = GravityType;
     }
