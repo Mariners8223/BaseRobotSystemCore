@@ -101,8 +101,8 @@ public class Robot extends LoggedRobot {
     public void robotPeriodic() {
         CommandScheduler.getInstance().run();
 
-        RobotContainer.pollAlerts();
-        RobotContainer.updateElastic();
+        // RobotContainer.pollAlerts();
+        // RobotContainer.updateElastic();
     }
 
     @Override
