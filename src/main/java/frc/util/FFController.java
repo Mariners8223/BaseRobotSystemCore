@@ -115,7 +115,7 @@ public class FFController implements Sendable, AutoCloseable {
     * Sets the gravity compensation type used by the feedforward controller.
     *
     * @param gravityType The gravity compensation type. Must be one of {@link MarinersController.GravityType#NONE},
-    *                    {@link MarinersController.GravityType#ARM}, or {@link MarinersController.GravityType#ELEVATOR}.
+    *                    {@link MarinersController.GravityType#PIVOT}, or {@link MarinersController.GravityType#ELEVATOR}.
     */
     public void setGtype(MarinersController.GravityType gravityType) {
         m_gravityType = gravityType;
@@ -171,11 +171,11 @@ public class FFController implements Sendable, AutoCloseable {
     *
     * <p>Computes kS * sign(v) + kV * v + kA * a + gravity, where gravity is 0 for
     * {@link MarinersController.GravityType#NONE}, kG for {@link MarinersController.GravityType#ELEVATOR}, and kG * cos(position) for
-    * {@link MarinersController.GravityType#ARM}.
+    * {@link MarinersController.GravityType#PIVOT}.
     *
     * @param velocitySetpoint The TARGET velocity (from the setpoint or motion profile), not the measured one.
     * @param accelerationSetpoint The TARGET acceleration (from the motion profile), or 0 if none.
-    * @param measuredPosition The MEASURED position. Only used for {@link MarinersController.GravityType#ARM}
+    * @param measuredPosition The MEASURED position. Only used for {@link MarinersController.GravityType#PIVOT}
     * (rotations, 0 = horizontal); ignored otherwise.
     * @return The feedforward output in volts.
     */
@@ -184,7 +184,7 @@ public class FFController implements Sendable, AutoCloseable {
         double staticV = Math.abs(velocitySetpoint) < 1e-3 ? 0 : m_ks * Math.signum(velocitySetpoint);
         double gravityV = switch (m_gravityType) {
             case NONE -> 0.0;
-            case ARM -> m_kg * Math.cos(Units.rotationsToRadians(measuredPosition));
+            case PIVOT -> m_kg * Math.cos(Units.rotationsToRadians(measuredPosition));
             case ELEVATOR -> m_kg;
         };
         m_lastOutput  = staticV + gravityV + m_kv * velocitySetpoint + m_ka * accelerationSetpoint;
@@ -196,7 +196,7 @@ public class FFController implements Sendable, AutoCloseable {
     *
     * <p>Computes kS * sign(v) + kV * v + kA * a + gravity, where gravity is 0 for
     * {@link MarinersController.GravityType#NONE}, kG for {@link MarinersController.GravityType#ELEVATOR}, and kG * cos(position) for
-    * {@link MarinersController.GravityType#ARM}.
+    * {@link MarinersController.GravityType#PIVOT}.
     *
     * @param velocitySetpoint The TARGET velocity (from the setpoint or motion profile), not the measured one.
     * @param accelerationSetpoint The TARGET acceleration (from the motion profile), or 0 if none.
@@ -213,7 +213,7 @@ public class FFController implements Sendable, AutoCloseable {
     *
     * <p>Computes kS * sign(v) + kV * v + kA * a + gravity, where gravity is 0 for
     * {@link MarinersController.GravityType#NONE}, kG for {@link MarinersController.GravityType#ELEVATOR}, and kG * cos(position) for
-    * {@link MarinersController.GravityType#ARM}.
+    * {@link MarinersController.GravityType#PIVOT}.
     *
     * @param velocitySetpoint The TARGET velocity (from the setpoint or motion profile), not the measured one.
     * @return The feedforward output in volts.

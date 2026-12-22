@@ -139,10 +139,10 @@ public abstract class MarinersController {
         ELEVATOR,
 
         /**
-        * Gravity compensation for an arm.
-        * The gravity compensation changes based on the arm's angle.
+        * Gravity compensation for an pivot.
+        * The gravity compensation changes based on the pivot's angle.
         */
-        ARM
+        PIVOT
     }
  
     @AutoLog
