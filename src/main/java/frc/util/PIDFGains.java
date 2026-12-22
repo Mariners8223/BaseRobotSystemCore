@@ -158,7 +158,7 @@ public class PIDFGains {
       return Objects.equals(pidGains._ffGains, this._ffGains) &&
         pidGains._kP == this._kP &&
         pidGains._kI == this._kI &&
-        pidGains._kD == pidGains._kD &&
+        pidGains._kD == this._kD &&
         pidGains._tolerance == this._tolerance;
     }
   }

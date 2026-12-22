@@ -415,12 +415,15 @@ public abstract class MarinersController {
             if (Math.abs(output) <= motorVoltageDeadBand) {
                 output = 0;
             }
+
+        //sends the motor output to the motor
+        setOutput(MathUtil.clamp(output, maxMinOutput[1], maxMinOutput[0]), ControlMode.Voltage, 0);
+
         } finally {
             setpointLock.unlock();
         }
 
-        //sends the motor output to the motor
-        setOutput(MathUtil.clamp(output, maxMinOutput[1], maxMinOutput[0]), ControlMode.Voltage, 0);
+
     }
 
     private double calculatePositionWrapping(double measurement, double setpoint) {
@@ -644,6 +647,7 @@ public abstract class MarinersController {
                 return;
             }
 
+            startProfileFromMeasurement(controlMode);
             this.controlMode = controlMode;
             this.arbitraryFeedForward = arbitraryFeedForward;
 
@@ -652,7 +656,8 @@ public abstract class MarinersController {
                 case DutyCycle ->
                         this.setpoint.position = MathUtil.clamp(setpoint, maxMinOutput[1] / 12, maxMinOutput[0] / 12);
                 case Position, Velocity -> this.setpoint.position = setpoint;
-                case ProfiledPosition, ProfiledVelocity -> this.goal.position = setpoint;
+                case ProfiledPosition, ProfiledVelocity -> this.goal = new TrapezoidProfile.State(setpoint, 0);
+
                 default -> stopMotorOutput();
             }
 
@@ -693,6 +698,7 @@ public abstract class MarinersController {
                 return;
             }
 
+            startProfileFromMeasurement(controlMode);
             this.controlMode = controlMode;
             this.arbitraryFeedForward = 0;
 
@@ -701,7 +707,7 @@ public abstract class MarinersController {
                 case DutyCycle ->
                         this.setpoint.position = MathUtil.clamp(setpoint, maxMinOutput[1] / 12, maxMinOutput[0] / 12);
                 case Position, Velocity -> this.setpoint.position = setpoint;
-                case ProfiledPosition, ProfiledVelocity -> this.goal.position = setpoint;
+                case ProfiledPosition, ProfiledVelocity -> this.goal = new TrapezoidProfile.State(setpoint, 0);
                 default -> stopMotorOutput();
             }
 
@@ -750,13 +756,24 @@ public abstract class MarinersController {
                 return;
             }
 
+            startProfileFromMeasurement(controlMode);
             this.controlMode = controlMode;
-            this.goal = goal;
+            this.goal = new TrapezoidProfile.State(goal.position, goal.velocity);
         } finally {
             setpointLock.unlock();
         }
     }
+    /** starts the profile from the real measured state when entering a profiled mode */
+    private void startProfileFromMeasurement(ControlMode newMode) {
+        if (!newMode.needMotionProfile() || newMode == this.controlMode) return;
 
+        if (newMode == ControlMode.ProfiledPosition) {
+            setpoint = new TrapezoidProfile.State(getPosition(), getVelocity());
+        }
+        else {
+            setpoint = new TrapezoidProfile.State(getVelocity(), 0);
+        }
+    }
     /**
      * stops the motor (stops the pid controller and motor output) until a new reference is set
      */

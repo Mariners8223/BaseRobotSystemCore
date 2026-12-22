@@ -5,6 +5,7 @@ import edu.wpi.first.util.sendable.SendableBuilder;
 import edu.wpi.first.util.sendable.SendableRegistry;
 import frc.util.MarinersController.MarinersController;
 import frc.util.MarinersController.MarinersController.GravityType;
+import edu.wpi.first.math.util.Units;
 
 
 public class FFController implements Sendable, AutoCloseable {
@@ -175,7 +176,7 @@ public class FFController implements Sendable, AutoCloseable {
     * @param velocitySetpoint The TARGET velocity (from the setpoint or motion profile), not the measured one.
     * @param accelerationSetpoint The TARGET acceleration (from the motion profile), or 0 if none.
     * @param measuredPosition The MEASURED position. Only used for {@link MarinersController.GravityType#ARM}
-    *                         (radians, 0 = horizontal); ignored otherwise.
+    * (rotations, 0 = horizontal); ignored otherwise.
     * @return The feedforward output in volts.
     */
 
@@ -183,7 +184,7 @@ public class FFController implements Sendable, AutoCloseable {
         double staticV = Math.abs(velocitySetpoint) < 1e-3 ? 0 : m_ks * Math.signum(velocitySetpoint);
         double gravityV = switch (m_gravityType) {
             case NONE -> 0.0;
-            case ARM -> m_kg * Math.cos(measuredPosition);
+            case ARM -> m_kg * Math.cos(Units.rotationsToRadians(measuredPosition));
             case ELEVATOR -> m_kg;
         };
         m_lastOutput  = staticV + gravityV + m_kv * velocitySetpoint + m_ka * accelerationSetpoint;
