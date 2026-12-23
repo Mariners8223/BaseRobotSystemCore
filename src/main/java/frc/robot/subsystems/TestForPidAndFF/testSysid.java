@@ -33,7 +33,7 @@ public class testSysid {
         return testRoutine.quasistatic(Direction.kForward);
     }
     public Command getReverseRoutinequasistatic() {
-        return testRoutine.dynamic(Direction.kReverse);
+        return testRoutine.quasistatic(Direction.kReverse);
     }
 
 }

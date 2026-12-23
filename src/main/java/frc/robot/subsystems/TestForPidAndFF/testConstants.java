@@ -12,9 +12,9 @@ public class testConstants {
     public static final double kd = 0;
     
 
-    public static final double ks = 0;
-    public static final double kv = 0;
-    public static final double ka = 0;
+    public static final double ks = 0.0057965;
+    public static final double kv = 0.11371;
+    public static final double ka = 0.0048359;
     public static final double kg = 0;
 
     public static final FFGains FF_GAINS = new FFGains(ks,kv,ka,kg, GravityType.NONE);
