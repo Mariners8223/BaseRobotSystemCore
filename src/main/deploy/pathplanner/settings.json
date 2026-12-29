@@ -2,14 +2,7 @@
   "robotWidth": 0.847,
   "robotLength": 0.808,
   "holonomicMode": true,
-  "pathFolders": [
-    "Rush NZ",
-    "auto nz shoot and nz clean",
-    "delayed auto",
-    "depot mid parts",
-    "mid auto",
-    "shoot auto paths"
-  ],
+  "pathFolders": [],
   "autoFolders": [],
   "defaultMaxVel": 4.5,
   "defaultMaxAccel": 4.5,

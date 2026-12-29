@@ -236,7 +236,7 @@ public class Vision extends SubsystemBase {
     }
 
     /**
-     * //fix: CHANGE: new (Orbit 1690 idea). Decides if we can trust the pose enough to shoot by it.
+     * //fix: CHANGE: new (Orbit 1690 idea). Decides if we can trust the pose enough to aim by it.
      * Confident = a good multi-tag frame was accepted in the last poseConfidentTimeSec seconds,
      * AND no collision / wheel slip happened after that frame (a hit after the frame makes the pose wrong again).
      * REASON: needs memory over time (when was the last good frame, was there a hit since), so it lives here
@@ -254,9 +254,9 @@ public class Vision extends SubsystemBase {
     }
 
     /**
-     * //fix: CHANGE: new. Used by RobotContainer.readyToShoot() (teleop only) and shown on Elastic.
+     * //fix: CHANGE: new. Check this before automatic actions that depend on the pose.
      *
-     * @return true if the pose is good enough to aim and shoot by it
+     * @return true if the pose is good enough to aim by it
      */
     public boolean isPoseConfident() {
         return poseConfident;

@@ -24,6 +24,7 @@ public class VisionConstants {
     //fix: PREVIOUS VERSION (before the fix):
     //    public static final PhotonPoseEstimator.PoseStrategy FALLBACK_STRATEGY =
     //            PhotonPoseEstimator.PoseStrategy.LOWEST_AMBIGUITY;
+    // Update every season, together with the field size in Constants.FieldConstants.
     public static final Field FIELD_LAYOUT = Field.loadField(Fields.FRC_2026_REBUILT_WELDED);
 
     /** max |z| of a multi-tag robot pose in meters (the robot is on the floor, so a large z means a bad solve) */
@@ -60,7 +61,7 @@ public class VisionConstants {
     public static final double maxYawRateDegPerSec = 360;
 
     //fix: CHANGE: new. Vision is ignored while the robot is tilted more than this (deg) (pitch or roll).
-    // REASON: REBUILT has bumps. robotToCamera assumes the robot is flat, so when it is tilted every pose is
+    // REASON: robotToCamera assumes the robot is flat, so when it is tilted every pose is
     // shifted, and the trig solve projects onto the floor with the wrong angle.
     public static final double maxTiltDeg = 5;
 
@@ -84,9 +85,8 @@ public class VisionConstants {
 
     //fix: CHANGE: new (Orbit 1690 idea). The pose counts as "confident" only if a good multi-tag frame (2+ tags) was
     // accepted in the last this-many seconds, AND there was no collision / wheel slip after that frame.
-    // REASON: shooting aims by the pose (hood, flywheel RPM and robot angle all come from it). If the pose is not
-    // confident, the robot should not feed automatically (the driver can still use the manual shot).
-    // TUNE: if "Vision/Pose Confident" goes false too often while the robot is shooting from normal spots, raise it.
+    // REASON: automatic actions that aim by the pose should not run when the pose is not confident.
+    // TUNE: if "Vision/Pose Confident" goes false too often during normal driving, raise it.
     public static final double poseConfidentTimeSec = 5.0;
 
     public enum CameraConstants{

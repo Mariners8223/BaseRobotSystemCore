@@ -29,8 +29,8 @@ import java.util.function.DoubleSupplier;
  * PathPlannerLib has no release for WPILib 2027.1-1 yet, so build.gradle leaves this package out until the PathPlanner
  * vendor library is installed. After installing it, call {@link #configure(DriveBase)} once, after creating the DriveBase.
  * <p>
- * The paths and autos in src/main/deploy/pathplanner were drawn with the coordinates of 2026 (0,0 is the blue corner).
- * Since 2027, 0,0 is the center of the field, so they need to be converted before they are used.
+ * Since 2027, 0,0 is the center of the field. Paths and autos from 2026 or earlier use the blue corner as 0,0,
+ * so they need to be converted before they are used.
  */
 public final class PathPlannerDrive {
     private static final ModuleConfig MODULE_CONFIG = new ModuleConfig(
