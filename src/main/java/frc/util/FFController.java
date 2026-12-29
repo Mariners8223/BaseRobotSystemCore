@@ -1,16 +1,12 @@
 package frc.util;
 
-import edu.wpi.first.util.sendable.Sendable;
-import edu.wpi.first.util.sendable.SendableBuilder;
-import edu.wpi.first.util.sendable.SendableRegistry;
 import frc.util.MarinersController.MarinersController;
-import frc.util.MarinersController.MarinersController.GravityType;
-import edu.wpi.first.math.util.Units;
+import org.wpilib.math.util.UnitConversions;
+import org.wpilib.telemetry.TelemetryLoggable;
+import org.wpilib.telemetry.TelemetryTable;
 
 
-public class FFController implements Sendable, AutoCloseable {
-    private static int instances;
-
+public class FFController implements TelemetryLoggable {
     private double m_ks;
 
     private double m_kv;
@@ -27,7 +23,6 @@ public class FFController implements Sendable, AutoCloseable {
         this(ks, kv, ka, 0, MarinersController.GravityType.NONE);
     }
 
-    @SuppressWarnings("this-escape")
     public FFController(double ks, double kv, double ka, double kg, MarinersController.GravityType gravityType) {
         m_ks = ks;
         m_kv = kv;
@@ -47,14 +42,6 @@ public class FFController implements Sendable, AutoCloseable {
             throw new IllegalArgumentException("Kg must be a positive number!");
         }
         java.util.Objects.requireNonNull(gravityType, "Gravity type cannot be null");
-        
-        instances++;
-        SendableRegistry.addLW(this, "FFController", instances);
-    }
-
-    @Override
-    public void close() {
-        SendableRegistry.remove(this);
     }
     
     public void setFF(double ks, double kv, double ka) {
@@ -184,7 +171,7 @@ public class FFController implements Sendable, AutoCloseable {
         double staticV = Math.abs(velocitySetpoint) < 1e-3 ? 0 : m_ks * Math.signum(velocitySetpoint);
         double gravityV = switch (m_gravityType) {
             case NONE -> 0.0;
-            case PIVOT -> m_kg * Math.cos(Units.rotationsToRadians(measuredPosition));
+            case PIVOT -> m_kg * Math.cos(UnitConversions.rotationsToRadians(measuredPosition));
             case ELEVATOR -> m_kg;
         };
         m_lastOutput  = staticV + gravityV + m_kv * velocitySetpoint + m_ka * accelerationSetpoint;
@@ -251,8 +238,12 @@ public class FFController implements Sendable, AutoCloseable {
     }
 
     @Override
-    public void initSendable(SendableBuilder builder) {
-        builder.setSmartDashboardType("FFController");
-        builder.addDoubleProperty("output", this::getLastOutput, null);  
+    public String getTelemetryType() {
+        return "FFController";
+    }
+
+    @Override
+    public void logTo(TelemetryTable table) {
+        table.log("output", getLastOutput());
     }
 }

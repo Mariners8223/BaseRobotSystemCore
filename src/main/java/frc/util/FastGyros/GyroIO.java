@@ -1,11 +1,12 @@
 package frc.util.FastGyros;
 
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.util.sendable.Sendable;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.telemetry.TelemetryLoggable;
+import org.wpilib.telemetry.TelemetryTable;
 import org.littletonrobotics.junction.AutoLog;
 import org.littletonrobotics.junction.Logger;
 
-public abstract class GyroIO implements Sendable {
+public abstract class GyroIO implements TelemetryLoggable {
 
     protected final GyroIOInputsAutoLogged inputs = new GyroIOInputsAutoLogged();
 
@@ -90,4 +91,14 @@ public abstract class GyroIO implements Sendable {
      * @param newAngle the angle to reset the gyro to
      */
     public abstract void reset(Rotation2d newAngle);
+
+    @Override
+    public String getTelemetryType() {
+        return "Gyro";
+    }
+
+    @Override
+    public void logTo(TelemetryTable table) {
+        table.log("Value", getYaw());
+    }
 }

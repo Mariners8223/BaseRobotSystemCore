@@ -7,11 +7,11 @@
 
 package frc.util;
 
-import static edu.wpi.first.util.ErrorMessages.requireNonNullParam;
+import static org.wpilib.util.ErrorMessages.requireNonNullParam;
 
-import edu.wpi.first.util.sendable.SendableBuilder;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.CommandScheduler;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.CommandScheduler;
+import org.wpilib.telemetry.TelemetryTable;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -95,28 +95,19 @@ public class ContinuousConditionalCommand extends Command {
 
   @Override
   public InterruptionBehavior getInterruptionBehavior() {
-    if (onTrue.getInterruptionBehavior() == InterruptionBehavior.kCancelSelf
-        || onFalse.getInterruptionBehavior() == InterruptionBehavior.kCancelSelf) {
-      return InterruptionBehavior.kCancelSelf;
+    if (onTrue.getInterruptionBehavior() == InterruptionBehavior.CANCEL_SELF
+        || onFalse.getInterruptionBehavior() == InterruptionBehavior.CANCEL_SELF) {
+      return InterruptionBehavior.CANCEL_SELF;
     } else {
-      return InterruptionBehavior.kCancelIncoming;
+      return InterruptionBehavior.CANCEL_INCOMING;
     }
   }
 
   @Override
-  public void initSendable(SendableBuilder builder) {
-    super.initSendable(builder);
-    builder.addStringProperty("onTrue", onTrue::getName, null);
-    builder.addStringProperty("onFalse", onFalse::getName, null);
-    builder.addStringProperty(
-        "selected",
-        () -> {
-          if (selectedCommand == null) {
-            return "null";
-          } else {
-            return selectedCommand.getName();
-          }
-        },
-        null);
+  public void logTo(TelemetryTable table) {
+    super.logTo(table);
+    table.log("onTrue", onTrue.getName());
+    table.log("onFalse", onFalse.getName());
+    table.log("selected", selectedCommand == null ? "null" : selectedCommand.getName());
   }
 }

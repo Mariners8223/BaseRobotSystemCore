@@ -4,28 +4,28 @@
 
 package frc.robot.commands.Drive;
 
-import edu.wpi.first.math.controller.PIDController;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.button.CommandPS5Controller;
+import org.wpilib.math.controller.PIDController;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.button.CommandDualSenseController;
 import frc.robot.Robot;
 import frc.robot.subsystems.DriveTrain.DriveBase;
 import frc.robot.subsystems.DriveTrain.DriveBaseConstants;
 import frc.robot.subsystems.DriveTrain.SwerveModules.DevBotConstants;
 
-import java.util.function.Supplier;
+import java.util.function.DoubleSupplier;
 
 /* You should consider using the more terse Command factories API instead https://docs.wpilib.org/en/stable/docs/software/commandbased/organizing-command-based.html#defining-commands */
 public class AimDriving extends Command {
     private final DriveBase driveBase;
-    private final CommandPS5Controller controller;
+    private final CommandDualSenseController controller;
     private static double MAX_FREE_WHEEL_SPEED;
 
-    Supplier<Double> angleSupplier;
+    DoubleSupplier angleSupplier;
     PIDController thetaController = DriveBaseConstants.PathPlanner.THETA_PID.createPIDController();
 
-    public AimDriving(DriveBase driveBase, CommandPS5Controller controller, Supplier<Double> angleSupplier) {
+    public AimDriving(DriveBase driveBase, CommandDualSenseController controller, DoubleSupplier angleSupplier) {
         this.driveBase = driveBase;
         this.controller = controller;
         this.angleSupplier = angleSupplier;
@@ -39,7 +39,7 @@ public class AimDriving extends Command {
 
     @Override
     public void initialize() {
-        driveBase.drive(new ChassisSpeeds());
+        driveBase.drive(new ChassisVelocities());
         thetaController.reset();
     }
 
@@ -49,9 +49,9 @@ public class AimDriving extends Command {
 
     @Override
     public void execute() {
-        thetaController.setSetpoint(angleSupplier.get());
+        thetaController.setSetpoint(angleSupplier.getAsDouble());
 
-        double R2Axis  = 1 - controller.getR2Axis();
+        double R2Axis  = 1 - controller.getR2();
 
         if(R2Axis <= 0.1) R2Axis = 0.1;
 
@@ -62,16 +62,16 @@ public class AimDriving extends Command {
         leftX *= R2Axis * MAX_FREE_WHEEL_SPEED;
         leftY *= R2Axis * MAX_FREE_WHEEL_SPEED;
 
-        ChassisSpeeds fieldRelativeSpeeds = new ChassisSpeeds(leftX, leftY, thetaController.calculate(driveBase.getPose().getRotation().getRadians()));
+        ChassisVelocities fieldRelativeSpeeds = new ChassisVelocities(leftX, leftY, thetaController.calculate(driveBase.getPose().getRotation().getRadians()));
 
         //fix: CHANGE: getRotation2d() -> getHeading().
         // REASON: DriveBase.reset() no longer resets the gyro, so the raw gyro is no longer the field heading. getHeading() is.
         //fix: PREVIOUS VERSION (before the fix):
         //    Rotation2d gyroAngle = driveBase.getRotation2d();
         Rotation2d gyroAngle = driveBase.getHeading();
-        if(Robot.isRedAlliance) gyroAngle = gyroAngle.plus(Rotation2d.fromDegrees(180));
+        if(Robot.isBlueAlliance) gyroAngle = gyroAngle.plus(Rotation2d.PI); // since 2027 +X points at the blue wall
 
-        ChassisSpeeds robotRelativeSpeeds = ChassisSpeeds.fromFieldRelativeSpeeds(fieldRelativeSpeeds, gyroAngle);
+        ChassisVelocities robotRelativeSpeeds = fieldRelativeSpeeds.toRobotRelative(gyroAngle);
 
         //drives the robot with the values
         driveBase.drive(robotRelativeSpeeds);
@@ -79,6 +79,6 @@ public class AimDriving extends Command {
 
     @Override
     public void end(boolean interrupted){
-        driveBase.drive(new ChassisSpeeds());
+        driveBase.drive(new ChassisVelocities());
     }
 }

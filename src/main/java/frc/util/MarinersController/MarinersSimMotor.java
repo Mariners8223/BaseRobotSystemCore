@@ -1,16 +1,17 @@
 package frc.util.MarinersController;
 
-import edu.wpi.first.math.system.plant.DCMotor;
-import edu.wpi.first.math.system.plant.LinearSystemId;
-import edu.wpi.first.units.AngularAccelerationUnit;
-import edu.wpi.first.units.AngularVelocityUnit;
-import edu.wpi.first.units.Units;
-import edu.wpi.first.units.VoltageUnit;
-import edu.wpi.first.units.measure.Per;
-import edu.wpi.first.wpilibj.simulation.DCMotorSim;
+import org.wpilib.math.system.DCMotor;
+import org.wpilib.math.system.Models;
+import org.wpilib.math.util.UnitConversions;
+import org.wpilib.units.AngularAccelerationUnit;
+import org.wpilib.units.AngularVelocityUnit;
+import org.wpilib.units.Units;
+import org.wpilib.units.VoltageUnit;
+import org.wpilib.units.measure.Per;
+import org.wpilib.simulation.DCMotorSim;
 import frc.util.PIDFGains;
 
-import java.util.function.Supplier;
+import java.util.function.DoubleSupplier;
 
 /**
  * A class to control a simulated motor
@@ -26,21 +27,20 @@ public class MarinersSimMotor extends MarinersController {
     /**
      * the voltage of the master motor (if this motor is a follower) (null if this motor is not a follower)
      */
-    private Supplier<Double> motorMasterVoltage;
+    private DoubleSupplier motorMasterVoltage;
 
     /**
      * the output of the motor in volts
      */
-    private double motorOutput = 0;
+    private volatile double motorOutput = 0;
 
     private MarinersMeasurements createMeasurement(double unitConversion) {
         return new MarinersMeasurements(
                 () -> {
                     motor.update(1 / RUN_HZ);
-                    return motor.getAngularPositionRotations();
+                    return UnitConversions.radiansToRotations(motor.getAngularPosition());
                 },
-                () -> motor.getAngularVelocity().in(Units.RotationsPerSecond),
-                // () -> motor.getAngularAcceleration().in(Units.RotationsPerSecondPerSecond),
+                () -> UnitConversions.radiansToRotations(motor.getAngularVelocity()),
                 unitConversion
         );
     }
@@ -57,7 +57,7 @@ public class MarinersSimMotor extends MarinersController {
     public MarinersSimMotor(String name, DCMotor motorType, double motorReduction, double unitConversion, double momentOfInertia) {
         super(name, ControllerLocation.RIO);
 
-        motor = new DCMotorSim(LinearSystemId.createDCMotorSystem(motorType, momentOfInertia, motorReduction),
+        motor = new DCMotorSim(Models.angularPositionFromPhysicalConstants(motorType, momentOfInertia, motorReduction),
                 motorType.withReduction(motorReduction));
 
         super.setMeasurements(createMeasurement(unitConversion));
@@ -89,7 +89,7 @@ public class MarinersSimMotor extends MarinersController {
     public MarinersSimMotor(String name, DCMotor motorType, double kV, double kA, double motorReduction, double unitConversion) {
         super(name, ControllerLocation.RIO);
 
-        motor = new DCMotorSim(LinearSystemId.createDCMotorSystem(kV, kA),
+        motor = new DCMotorSim(Models.angularPositionFromSysId(kV, kA),
                 motorType.withReduction(motorReduction));
 
         super.setMeasurements(createMeasurement(unitConversion));
@@ -115,7 +115,7 @@ public class MarinersSimMotor extends MarinersController {
         double kv = kV.in(Units.VoltsPerRadianPerSecond);
         double ka = kA.in(Units.VoltsPerRadianPerSecondSquared);
 
-        motor = new DCMotorSim(LinearSystemId.createDCMotorSystem(kv, ka),
+        motor = new DCMotorSim(Models.angularPositionFromSysId(kv, ka),
                 motorType.withReduction(motorReduction));
 
         super.setMeasurements(createMeasurement(unitConversion));
@@ -157,7 +157,7 @@ public class MarinersSimMotor extends MarinersController {
         }
 
         if (motorMasterVoltage != null) {
-            motorOutput = motorMasterVoltage.get();
+            motorOutput = motorMasterVoltage.getAsDouble();
         }
 
         motor.setInputVoltage(motorOutput);
@@ -165,12 +165,12 @@ public class MarinersSimMotor extends MarinersController {
 
     @Override
     protected void updateInputs(MotorInputs inputs) {
-        inputs.currentDraw = motor.getCurrentDrawAmps();
+        inputs.currentDraw = motor.getSupplyCurrent();
         inputs.voltageInput = 12;
         inputs.powerDraw = inputs.currentDraw * 12;
         inputs.voltageOutput = motorOutput;
         inputs.powerOutput = inputs.powerDraw;
-        inputs.currentOutput = inputs.powerOutput / inputs.voltageOutput;
+        inputs.currentOutput = motor.getMotorCurrent();
         inputs.temperature = 0;
         inputs.dutyCycle = motorOutput / 12;
     }
@@ -228,6 +228,6 @@ public class MarinersSimMotor extends MarinersController {
 
     @Override
     public void setMotorEncoderPosition(double position) {
-        motor.setState(position, motor.getAngularVelocityRPM());
+        motor.setState(UnitConversions.rotationsToRadians(position * measurements.getGearRatio()), motor.getAngularVelocity());
     }
 }

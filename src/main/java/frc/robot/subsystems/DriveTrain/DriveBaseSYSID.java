@@ -1,11 +1,11 @@
 package frc.robot.subsystems.DriveTrain;
 
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.kinematics.SwerveModuleState;
-import edu.wpi.first.units.Units;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.button.CommandGenericHID;
-import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.kinematics.SwerveModuleVelocity;
+import org.wpilib.units.Units;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.button.CommandGenericHID;
+import org.wpilib.command2.sysid.SysIdRoutine;
 import org.littletonrobotics.junction.Logger;
 
 import java.util.function.Supplier;
@@ -16,7 +16,7 @@ public class DriveBaseSYSID {
 
     private final SysIdRoutine ThetaRoutine;
 
-    private SysIdRoutine.Direction currentDirection = SysIdRoutine.Direction.kForward;
+    private SysIdRoutine.Direction currentDirection = SysIdRoutine.Direction.FORWARD;
 
     public DriveBaseSYSID(DriveBase driveBase, CommandGenericHID controller) {
 
@@ -25,7 +25,7 @@ public class DriveBaseSYSID {
         controllerAngle = () -> {
             Rotation2d angle = new Rotation2d(-controller.getRawAxis(1), -controller.getRawAxis(0));
 
-            if(currentDirection == SysIdRoutine.Direction.kReverse) return angle.plus(Rotation2d.k180deg);
+            if(currentDirection == SysIdRoutine.Direction.REVERSE) return angle.plus(Rotation2d.PI);
             return angle;
         };
 
@@ -43,10 +43,10 @@ public class DriveBaseSYSID {
                         driveBase
                 ));
 
-        SwerveModuleState[] driveRoutineStates = new SwerveModuleState[4];
+        SwerveModuleVelocity[] driveRoutineStates = new SwerveModuleVelocity[4];
 
         for (int i = 0; i < 4; i++) {
-            driveRoutineStates[i] = new SwerveModuleState(0, Rotation2d.fromDegrees(0));
+            driveRoutineStates[i] = new SwerveModuleVelocity(0, Rotation2d.fromDegrees(0));
         }
 
         driveMotorsRoutine = new SysIdRoutine(
@@ -62,7 +62,7 @@ public class DriveBaseSYSID {
 
                             for (int i = 0; i < 4; i++) {
                                 driveRoutineStates[i].angle = angle;
-                                driveRoutineStates[i].speedMetersPerSecond = voltage.baseUnitMagnitude();
+                                driveRoutineStates[i].velocity = voltage.baseUnitMagnitude();
                             }
 
                             driveBase.driveSysID(driveRoutineStates);
@@ -71,12 +71,12 @@ public class DriveBaseSYSID {
                         driveBase
                 ));
 
-        SwerveModuleState[] ThetaRoutineStates = new SwerveModuleState[4];
+        SwerveModuleVelocity[] ThetaRoutineStates = new SwerveModuleVelocity[4];
 
-        ThetaRoutineStates[0] = new SwerveModuleState(0, Rotation2d.fromDegrees(135)); //front left
-        ThetaRoutineStates[1] = new SwerveModuleState(0, Rotation2d.fromDegrees(45)); //front right
-        ThetaRoutineStates[2] = new SwerveModuleState(0, Rotation2d.fromDegrees(225)); //back left
-        ThetaRoutineStates[3] = new SwerveModuleState(0, Rotation2d.fromDegrees(315)); //back right
+        ThetaRoutineStates[0] = new SwerveModuleVelocity(0, Rotation2d.fromDegrees(135)); //front left
+        ThetaRoutineStates[1] = new SwerveModuleVelocity(0, Rotation2d.fromDegrees(45)); //front right
+        ThetaRoutineStates[2] = new SwerveModuleVelocity(0, Rotation2d.fromDegrees(225)); //back left
+        ThetaRoutineStates[3] = new SwerveModuleVelocity(0, Rotation2d.fromDegrees(315)); //back right
 
         ThetaRoutine = new SysIdRoutine(
                 new SysIdRoutine.Config(
@@ -88,7 +88,7 @@ public class DriveBaseSYSID {
                 new SysIdRoutine.Mechanism(
                         (voltage) -> {
                             for (int i = 0; i < 4; i++) {
-                                ThetaRoutineStates[i].speedMetersPerSecond = voltage.baseUnitMagnitude();
+                                ThetaRoutineStates[i].velocity = voltage.baseUnitMagnitude();
                             }
 
                             driveBase.driveSysID(ThetaRoutineStates);

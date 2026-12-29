@@ -4,17 +4,16 @@
 
 package frc.robot.subsystems.DriveTrain;
 
-import com.pathplanner.lib.config.RobotConfig;
-import com.pathplanner.lib.controllers.PPHolonomicDriveController;
-import com.pathplanner.lib.controllers.PathFollowingController;
-import com.pathplanner.lib.util.DriveFeedforwards;
-import edu.wpi.first.math.Matrix;
-import edu.wpi.first.math.kinematics.*;
-import edu.wpi.first.math.numbers.N1;
-import edu.wpi.first.math.numbers.N3;
-import edu.wpi.first.units.measure.Voltage;
-import edu.wpi.first.wpilibj.*;
-import edu.wpi.first.wpilibj2.command.InstantCommand;
+import org.wpilib.math.linalg.Matrix;
+import org.wpilib.math.kinematics.*;
+import org.wpilib.math.numbers.N1;
+import org.wpilib.math.numbers.N3;
+import org.wpilib.units.measure.Voltage;
+import org.wpilib.driverstation.MatchState;
+import org.wpilib.framework.RobotBase;
+import org.wpilib.system.Timer;
+import org.wpilib.telemetry.Telemetry;
+import org.wpilib.command2.InstantCommand;
 import frc.robot.subsystems.DriveTrain.SwerveModules.DevBotConstants;
 import frc.robot.subsystems.DriveTrain.SwerveModules.SwerveModule;
 import frc.util.FastGyros.GyroIO;
@@ -22,23 +21,18 @@ import frc.util.FastGyros.PigeonIO;
 import frc.util.FastGyros.SimGyroIO;
 
 import org.littletonrobotics.junction.AutoLog;
+import org.littletonrobotics.junction.LoggedRobot;
 import org.littletonrobotics.junction.Logger;
 
-import com.pathplanner.lib.auto.AutoBuilder;
-import com.pathplanner.lib.path.PathPlannerPath;
-
-import edu.wpi.first.math.estimator.SwerveDrivePoseEstimator;
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.geometry.Translation2d; //fix: CHANGE: new import, used by updateOdometryTrust()
-import edu.wpi.first.wpilibj.DriverStation.Alliance;
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import org.wpilib.math.estimator.SwerveDrivePoseEstimator;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Translation2d; //fix: CHANGE: new import, used by updateOdometryTrust()
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.SubsystemBase;
 import frc.robot.Constants;
 import frc.robot.Robot;
-
-import java.util.function.DoubleSupplier;
 
 
 /**
@@ -67,7 +61,7 @@ public class DriveBase extends SubsystemBase {
      * and calculates the pose of the robot and also can take vision measurements)
      */
     private final SwerveDrivePoseEstimator poseEstimator =
-            new SwerveDrivePoseEstimator(driveTrainKinematics, new Rotation2d(), moduleDeltas, new Pose2d());
+            new SwerveDrivePoseEstimator(driveTrainKinematics, Rotation2d.ZERO, moduleDeltas, Pose2d.ZERO);
 
     /**
      * the gyro of the robot. it can be navx or pigeon 2
@@ -87,8 +81,8 @@ public class DriveBase extends SubsystemBase {
     /**
      * the target states of the modules (the states the modules should be in)
      */
-    private SwerveModuleState[] targetStates =
-            new SwerveModuleState[]{new SwerveModuleState(), new SwerveModuleState(), new SwerveModuleState(), new SwerveModuleState()};
+    private SwerveModuleVelocity[] targetStates =
+            new SwerveModuleVelocity[]{new SwerveModuleVelocity(), new SwerveModuleVelocity(), new SwerveModuleVelocity(), new SwerveModuleVelocity()};
 
 
     /**
@@ -97,7 +91,12 @@ public class DriveBase extends SubsystemBase {
     private Pose2d currentPose = new Pose2d();
 
     /**
-     * //fix: CHANGE: new (Orbit 1690 idea). The last time (FPGA seconds) a collision or a wheel slip was detected.
+     * if the pose was reset since the robot started. Until then, the robot is assumed to be facing away from its driver
+     */
+    private boolean wasPoseReset = false;
+
+    /**
+     * //fix: CHANGE: new (Orbit 1690 idea). The last time (robot timestamp in seconds) a collision or a wheel slip was detected.
      * REASON: Vision uses this to trust the camera more for a short time after the wheels "lied" (see updateOdometryTrust()).
      */
     private double lastOdometryUntrustedTime = Double.NEGATIVE_INFINITY;
@@ -109,8 +108,8 @@ public class DriveBase extends SubsystemBase {
 
         protected double rotationSpeedInput = 0;
 
-        protected SwerveModuleState[] currentStates =
-                new SwerveModuleState[]{new SwerveModuleState(), new SwerveModuleState(), new SwerveModuleState(), new SwerveModuleState()}; //the current states of the modules
+        protected SwerveModuleVelocity[] currentStates =
+                new SwerveModuleVelocity[]{new SwerveModuleVelocity(), new SwerveModuleVelocity(), new SwerveModuleVelocity(), new SwerveModuleVelocity()}; //the current states of the modules
 
         protected String activeCommand; //the active command of the robot
     }
@@ -134,46 +133,17 @@ public class DriveBase extends SubsystemBase {
 
         for (int i = 0; i < 4; i++) modules[i].resetDriveEncoder();
 
-        SmartDashboard.putData("Gyro", gyro);
-
-        RobotConfig config = DriveBaseConstants.PathPlanner.ROBOT_CONFIG;
-        try {
-            config = RobotConfig.fromGUISettings();
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-
-        PathFollowingController pathPlannerPIDController = new PPHolonomicDriveController(
-                DriveBaseConstants.PathPlanner.XY_PID.createPIDConstants(),
-                DriveBaseConstants.PathPlanner.THETA_PID.createPIDConstants()
-        );
-
-        AutoBuilder.configure(
-                this::getPose,
-                this::reset,
-                this::getChassisSpeeds,
-                this::drivePP,
-                pathPlannerPIDController,
-                config,
-                () -> DriverStation.getAlliance().isPresent() &&
-                            DriverStation.getAlliance().get() == DriverStation.Alliance.Red,
-                this);
-
-                setModulesBrakeMode(true);
+        setModulesBrakeMode(true);
     }
 
 
     /**
-     * resets the robot to 0, 0 and a rotation of 0 (towards red alliance)
+     * resets only the direction of the robot, it should be facing away from the driver
+     * (red drivers look at the blue wall, which is 0 degrees, and blue drivers look at the red wall, which is 180 degrees)
      */
     public Command resetOnlyDirection() {
         return new InstantCommand(() -> {
-            Pose2d currentPose = this.getPose();
-
-            if(DriverStation.getAlliance().isPresent() && DriverStation.getAlliance().get() == Alliance.Red)
-                currentPose = new Pose2d(currentPose.getX(), currentPose.getY(), new Rotation2d(Math.PI));
-            else
-                currentPose = new Pose2d(currentPose.getX(), currentPose.getY(), new Rotation2d());
+            Pose2d currentPose = new Pose2d(this.getPose().getTranslation(), getDirectionAwayFromDriver());
 
             //fix: CHANGE: reuses reset(), which no longer writes to the Pigeon (see reset() below).
             // REASON: same fix as reset(). The heading offset lives in the pose estimator, so field-relative driving
@@ -189,6 +159,11 @@ public class DriveBase extends SubsystemBase {
             reset(currentPose);
 
         }).withName("Reset Only Direction").ignoringDisable(true);
+    }
+
+    /** the direction the driver looks at (an unknown alliance counts as red, the same as in the drive commands) */
+    private static Rotation2d getDirectionAwayFromDriver() {
+        return MatchState.getAlliance().orElse(Alliance.RED) == Alliance.BLUE ? Rotation2d.PI : Rotation2d.ZERO;
     }
 
     public void setModulesBrakeMode(boolean isBrake) {
@@ -227,6 +202,7 @@ public class DriveBase extends SubsystemBase {
         //fix: PREVIOUS VERSION (before the fix):
         //    gyro.reset(newPose.getRotation());
         currentPose = newPose;
+        wasPoseReset = true;
         //fix: PREVIOUS VERSION (before the fix):
         //    Logger.processInputs(getName(), inputs);
     }
@@ -265,7 +241,7 @@ public class DriveBase extends SubsystemBase {
      * REASON: field-relative driving used to read the raw gyro. Now it uses the same heading that vision
      * corrects, so a wrong heading heals instead of staying wrong.
      *
-     * @return the field-relative heading of the robot (CCW positive, 0 = facing the red alliance wall)
+     * @return the field-relative heading of the robot (CCW positive, 0 = facing the blue alliance wall)
      */
     public Rotation2d getHeading() {
         return currentPose.getRotation();
@@ -310,7 +286,7 @@ public class DriveBase extends SubsystemBase {
      * @return seconds since the odometry was last known to be unreliable
      */
     public double getSecondsSinceOdometryUntrusted() {
-        return Timer.getFPGATimestamp() - lastOdometryUntrustedTime;
+        return Timer.getTimestamp() - lastOdometryUntrustedTime;
     }
 
     /**
@@ -340,8 +316,8 @@ public class DriveBase extends SubsystemBase {
         Translation2d[] drivingVelocities = new Translation2d[4];
         Translation2d average = new Translation2d();
         for (int i = 0; i < 4; i++) {
-            SwerveModuleState state = inputs.currentStates[i];
-            Translation2d wheelVelocity = new Translation2d(state.speedMetersPerSecond, state.angle);
+            SwerveModuleVelocity state = inputs.currentStates[i];
+            Translation2d wheelVelocity = new Translation2d(state.velocity, state.angle);
 
             // the velocity this wheel gets only from the robot turning (omega x r)
             Translation2d r = DriveBaseConstants.MODULE_TRANSLATIONS[i];
@@ -354,7 +330,7 @@ public class DriveBase extends SubsystemBase {
         for (Translation2d v : drivingVelocities) maxDeviation = Math.max(maxDeviation, v.getDistance(average));
         boolean skid = maxDeviation > DriveBaseConstants.OdometryTrust.SKID_THRESHOLD_MPS;
 
-        if (collision || skid) lastOdometryUntrustedTime = Timer.getFPGATimestamp();
+        if (collision || skid) lastOdometryUntrustedTime = Timer.getTimestamp();
 
         Logger.recordOutput("DriveBase/Odometry Trust/Acceleration G", accelerationG);
         Logger.recordOutput("DriveBase/Odometry Trust/Skid Deviation mps", maxDeviation);
@@ -363,9 +339,9 @@ public class DriveBase extends SubsystemBase {
     }
 
     public double getVelocity(){
-        ChassisSpeeds speed = getChassisSpeeds();
+        ChassisVelocities speed = getChassisSpeeds();
 
-        double totalSpeed = Math.hypot(speed.vxMetersPerSecond, speed.vyMetersPerSecond);
+        double totalSpeed = Math.hypot(speed.vx, speed.vy);
 
         Logger.recordOutput("DriveBase/velocity", totalSpeed);
 
@@ -377,8 +353,8 @@ public class DriveBase extends SubsystemBase {
      *
      * @return the current chassis speeds
      */
-    public ChassisSpeeds getChassisSpeeds() {
-        return driveTrainKinematics.toChassisSpeeds(inputs.currentStates);
+    public ChassisVelocities getChassisSpeeds() {
+        return driveTrainKinematics.toChassisVelocities(inputs.currentStates);
     }
 
     /**
@@ -386,13 +362,13 @@ public class DriveBase extends SubsystemBase {
      *
      * @return the current chassis speeds
      */
-    public ChassisSpeeds getAbsoluteChassisSpeeds() {
-        ChassisSpeeds speeds = getChassisSpeeds();
+    public ChassisVelocities getAbsoluteChassisSpeeds() {
+        ChassisVelocities speeds = getChassisSpeeds();
 
         //fix: CHANGE: getRotation2d() -> getHeading(). REASON: field-relative needs the field heading, not the raw gyro.
         //fix: PREVIOUS VERSION (before the fix):
         //    return ChassisSpeeds.fromRobotRelativeSpeeds(speeds, getRotation2d());
-        return ChassisSpeeds.fromRobotRelativeSpeeds(speeds, getHeading());
+        return speeds.toFieldRelative(getHeading());
     }
 
     /**
@@ -443,45 +419,47 @@ public class DriveBase extends SubsystemBase {
         poseEstimator.addVisionMeasurement(visionPose, timeStamp, stdDevs);
     }
 
+    /** calculates the state every module needs to be in for the robot to drive at the given speeds */
+    private void updateTargetStates(ChassisVelocities chassisSpeeds) {
+        ChassisVelocities discreteSpeeds = chassisSpeeds.discretize(LoggedRobot.defaultPeriodSecs);
+
+        targetStates = SwerveDriveKinematics.desaturateWheelVelocities(
+                driveTrainKinematics.toSwerveModuleVelocities(discreteSpeeds), MAX_FREE_WHEEL_SPEED);
+    }
+
     /**
      * drives the robot relative to itself
      * @param chassisSpeeds the target chassis speeds of the robot
      */
-    public void drive(ChassisSpeeds chassisSpeeds) {
-        ChassisSpeeds discreteSpeeds = ChassisSpeeds.discretize(chassisSpeeds, 0.02);
-
-        targetStates = driveTrainKinematics.toSwerveModuleStates(discreteSpeeds);
-        SwerveDriveKinematics.desaturateWheelSpeeds(targetStates, MAX_FREE_WHEEL_SPEED);
+    public void drive(ChassisVelocities chassisSpeeds) {
+        updateTargetStates(chassisSpeeds);
 
         for (int i = 0; i < 4; i++) {
             targetStates[i] = modules[i].run(targetStates[i]);
         }
 
-        inputs.XspeedInput = chassisSpeeds.vxMetersPerSecond;
-        inputs.YspeedInput = chassisSpeeds.vyMetersPerSecond;
-        inputs.rotationSpeedInput = chassisSpeeds.omegaRadiansPerSecond;
+        inputs.XspeedInput = chassisSpeeds.vx;
+        inputs.YspeedInput = chassisSpeeds.vy;
+        inputs.rotationSpeedInput = chassisSpeeds.omega;
         Logger.processInputs(getName(), inputs);
     }
 
     /**
-     * drives the robot
-     * made for pathplanner driving
+     * drives the robot relative to itself, with a known acceleration for every module
+     * made for path following (see frc.pathplanner.PathPlannerDrive)
      * @param chassisSpeeds the target chassis speeds of the robot
-     * @param feedforwards the feedforwards to give the modules
+     * @param moduleAccelerations the acceleration of every module in m/s^2, in order of front left, front right, back left, back right
      */
-    public void drivePP(ChassisSpeeds chassisSpeeds, DriveFeedforwards feedforwards) {
-        ChassisSpeeds discreteSpeeds = ChassisSpeeds.discretize(chassisSpeeds, 0.02);
-
-        targetStates = driveTrainKinematics.toSwerveModuleStates(discreteSpeeds);
-        SwerveDriveKinematics.desaturateWheelSpeeds(targetStates, MAX_FREE_WHEEL_SPEED);
+    public void drive(ChassisVelocities chassisSpeeds, double[] moduleAccelerations) {
+        updateTargetStates(chassisSpeeds);
 
         for (int i = 0; i < 4; i++) {
-            targetStates[i] = modules[i].run(targetStates[i], feedforwards.accelerationsMPSSq()[i]);
+            targetStates[i] = modules[i].run(targetStates[i], moduleAccelerations[i]);
         }
 
-        inputs.XspeedInput = chassisSpeeds.vxMetersPerSecond;
-        inputs.YspeedInput = chassisSpeeds.vyMetersPerSecond;
-        inputs.rotationSpeedInput = chassisSpeeds.omegaRadiansPerSecond;
+        inputs.XspeedInput = chassisSpeeds.vx;
+        inputs.YspeedInput = chassisSpeeds.vy;
+        inputs.rotationSpeedInput = chassisSpeeds.omega;
         Logger.processInputs(getName(), inputs);
     }
 
@@ -491,11 +469,11 @@ public class DriveBase extends SubsystemBase {
      * @param states the states to drive the robot in (speeds is voltage)
      *               in order of front left, front right, back left, back right
      */
-    public void driveSysID(SwerveModuleState[] states) {
+    public void driveSysID(SwerveModuleVelocity[] states) {
         if(states == null || states.length != 4) return;
 
         for (int i = 0; i < 4; i++) {
-            modules[i].runSysID(states[i].speedMetersPerSecond, states[i].angle);
+            modules[i].runSysID(states[i].velocity, states[i].angle);
         }
     }
 
@@ -537,115 +515,6 @@ public class DriveBase extends SubsystemBase {
         }).withName("Stop Module Steer Calibration").ignoringDisable(true);
     }
 
-    /**
-     * sets the speed target of the robot during pathplanner driving (overrides the pathplanner)
-     * for example used to go towards a note while in-taking
-     * @param xSpeed the x speed of the robot in m/s (field relative) (away from the alliance station is positive)
-     * @param ySpeed the y speed of the robot in m/s (field relative) (left from the alliance station is positive)
-     * @param thetaSpeed the theta speed of the robot in rad/s (left is positive)
-     */
-    public void overrideXYThetaSpeeds(DoubleSupplier xSpeed, DoubleSupplier ySpeed, DoubleSupplier thetaSpeed){
-        PPHolonomicDriveController.overrideXYFeedback(xSpeed, ySpeed);
-        PPHolonomicDriveController.overrideRotationFeedback(thetaSpeed);
-    }
-
-    /**
-     * sets the speed target of the robot during pathplanner driving (overrides the pathplanner) in field relative speeds
-     * for example used to go towards a note while in-taking
-     * @param xSpeed the x speed of the robot in m/s (field relative) (away from the alliance station is positive)
-     * @param ySpeed the y speed of the robot in m/s (field relative) (left from the alliance station is positive)
-     */
-    public void overridePPXSpeeds(DoubleSupplier xSpeed, DoubleSupplier ySpeed){
-        PPHolonomicDriveController.overrideXYFeedback(xSpeed, ySpeed);
-    }
-
-    /**
-     * sets the speed target of the robot during pathplanner driving (overrides the pathplanner) in field relative speeds
-     * for example used to go towards a note while in-taking
-     * @param xSpeed the x speed of the robot in m/s (field relative) (away from the alliance station is positive)
-     */
-    public void overridePPXSpeeds(DoubleSupplier xSpeed){
-        PPHolonomicDriveController.overrideXFeedback(xSpeed);
-    }
-
-    /**
-     * sets the speed target of the robot during pathplanner driving (overrides the pathplanner) in field relative speeds
-     * for example used to go towards a note while in-taking
-     * @param ySpeed the y speed of the robot in m/s (field relative) (left from the alliance station is positive)
-     */
-    public void overridePPYSpeeds(DoubleSupplier ySpeed) {
-        PPHolonomicDriveController.overrideYFeedback(ySpeed);
-    }
-
-    /**
-     * sets the speed target of the robot during pathplanner driving (overrides the pathplanner)
-     * for example used to go towards a note while in-taking
-     * @param thetaSpeed the theta speed of the robot in rad/s (left is positive)
-     */
-    public void overridePPThetaSpeed(DoubleSupplier thetaSpeed){
-        PPHolonomicDriveController.overrideRotationFeedback(thetaSpeed);
-    }
-
-    /**
-     * stops the pathplanner speed overrides (x, y, and theta)
-     */
-    public void stopPPOverrides(){
-        PPHolonomicDriveController.clearFeedbackOverrides();
-    }
-
-    /**
-     * stops the pathplanner x speed override
-     */
-    public void stopPPXSpeedOverride(){
-        PPHolonomicDriveController.clearXFeedbackOverride();
-    }
-
-    /**
-     * stops the pathplanner y speed override
-     */
-    public void stopPPYSpeedOverride(){
-        PPHolonomicDriveController.clearYFeedbackOverride();
-    }
-
-    /**
-     * stops the pathplanner theta speed override
-     */
-    public void stopPPThetaSpeedOverride(){
-        PPHolonomicDriveController.clearRotationFeedbackOverride();
-    }
-
-
-    /**
-     * path finds a path from the current pose to the target pose
-     *
-     * @param targetPose  the target pose
-     * @param endVelocity the velocity the robot should be in when it reaches the end of the path in m/s
-     * @return a command that follows a path to the target pose
-     */
-    public Command findPath(Pose2d targetPose, double endVelocity) {
-        return AutoBuilder.pathfindToPose(targetPose, DriveBaseConstants.PathPlanner.PATH_CONSTRAINTS, endVelocity);
-    }
-
-    /**
-     * path finds a path from the current pose to the target pose
-     *
-     * @param targetPose the target pose
-     * @return a command that follows a path to the target pose
-     */
-    public Command findPath(Pose2d targetPose) {
-        return AutoBuilder.pathfindToPose(targetPose, DriveBaseConstants.PathPlanner.PATH_CONSTRAINTS);
-    }
-
-    /**
-     * path finds to a given path then follows that path
-     *
-     * @param targetPath the path to path finds to and follow
-     * @return a command that path finds to a given path then follows that path
-     */
-    public Command pathFindToPathAndFollow(PathPlannerPath targetPath) {
-        return AutoBuilder.pathfindThenFollowPath(targetPath, DriveBaseConstants.PathPlanner.PATH_CONSTRAINTS);
-    }
-
     SwerveModulePosition[] previousPositions = new SwerveModulePosition[]{
             new SwerveModulePosition(), new SwerveModulePosition(),
             new SwerveModulePosition(), new SwerveModulePosition()};
@@ -666,7 +535,7 @@ public class DriveBase extends SubsystemBase {
             //    positions[i] = modules[i].modulePeriodic();
 
             moduleDeltas[i] = new SwerveModulePosition(
-                    positions[i].distanceMeters - previousPositions[i].distanceMeters,
+                    positions[i].distance - previousPositions[i].distance,
                     positions[i].angle
             );
 
@@ -674,6 +543,11 @@ public class DriveBase extends SubsystemBase {
         }
 
         gyro.update();
+        Telemetry.log("Gyro", gyro);
+        // before a real pose is known, assume the robot faces away from its driver, so field relative driving isn't reversed
+        if (!wasPoseReset && MatchState.getAlliance().isPresent())
+            reset(new Pose2d(currentPose.getTranslation(), getDirectionAwayFromDriver()));
+
         poseEstimator.update(gyro.getRotation2d(), positions);
         currentPose = poseEstimator.getEstimatedPosition();
         Robot.setRobotPoseOnField(currentPose);
@@ -682,7 +556,7 @@ public class DriveBase extends SubsystemBase {
         updateOdometryTrust();
 
         Logger.recordOutput("DriveBase/estimatedPose", currentPose);
-        Logger.recordOutput("DriveBase/ChassisSpeeds", getChassisSpeeds());
+        Logger.recordOutput("DriveBase/ChassisVelocities", getChassisSpeeds());
         Logger.recordOutput("DriveBase/targetStates", targetStates);
 
         inputs.activeCommand = this.getCurrentCommand() != null ? this.getCurrentCommand().getName() : "None";

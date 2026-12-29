@@ -1,9 +1,6 @@
 package frc.robot.subsystems.DriveTrain.SwerveModules;
 
-import com.pathplanner.lib.config.ModuleConfig;
-
-import edu.wpi.first.math.system.plant.DCMotor;
-import edu.wpi.first.math.trajectory.TrapezoidProfile;
+import org.wpilib.math.trajectory.TrapezoidProfile;
 import frc.util.FFGains;
 import frc.util.PIDFGains;
 
@@ -46,15 +43,6 @@ public enum DevBotConstants {
 
     //velocity and acceleration constraints for the steer motor
     public static final TrapezoidProfile.Constraints STEER_CONSTRAINTS = new TrapezoidProfile.Constraints(20, 25);
-
-    public static final ModuleConfig MODULE_CONFIG = new ModuleConfig(
-        WHEEL_RADIUS_METERS,
-        MAX_WHEEL_LINEAR_VELOCITY,
-        0.9,
-        DCMotor.getFalcon500(2),
-        DRIVE_GEAR_RATIO,
-        DRIVE_MOTOR_CURRENT_LIMIT,
-        1);
 
     /**
      * the motor id for the drive motor

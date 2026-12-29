@@ -15,7 +15,7 @@
             "height": 512.0,
             "type": "Field",
             "properties": {
-              "topic": "/SmartDashboard/Field",
+              "topic": "/Telemetry/Field",
               "period": 0.06,
               "field_game": "Rebuilt",
               "robot_width": 0.85,
@@ -36,7 +36,7 @@
             "height": 256.0,
             "type": "Gyro",
             "properties": {
-              "topic": "/SmartDashboard/Gyro",
+              "topic": "/Telemetry/Gyro",
               "period": 0.06,
               "counter_clockwise_positive": false
             }
@@ -160,7 +160,7 @@
             "height": 128.0,
             "type": "Boolean Box",
             "properties": {
-              "topic": "/SmartDashboard/Front Camera is connected",
+              "topic": "/Telemetry/Front Camera is connected",
               "period": 0.06,
               "data_type": "boolean",
               "true_color": 4283215696,
@@ -177,7 +177,7 @@
             "height": 128.0,
             "type": "Boolean Box",
             "properties": {
-              "topic": "/SmartDashboard/Right Camera is connected",
+              "topic": "/Telemetry/Right Camera is connected",
               "period": 0.06,
               "data_type": "boolean",
               "true_color": 4283215696,
@@ -232,7 +232,7 @@
             "height": 512.0,
             "type": "Field",
             "properties": {
-              "topic": "/SmartDashboard/Field",
+              "topic": "/Telemetry/Field",
               "period": 0.06,
               "field_game": "Rebuilt",
               "robot_width": 0.85,
@@ -253,7 +253,7 @@
             "height": 256.0,
             "type": "Gyro",
             "properties": {
-              "topic": "/SmartDashboard/Gyro",
+              "topic": "/Telemetry/Gyro",
               "period": 0.06,
               "counter_clockwise_positive": false
             }
@@ -347,7 +347,7 @@
             "height": 128.0,
             "type": "Boolean Box",
             "properties": {
-              "topic": "/SmartDashboard/Front Camera is connected",
+              "topic": "/Telemetry/Front Camera is connected",
               "period": 0.06,
               "data_type": "boolean",
               "true_color": 4283215696,
@@ -364,7 +364,7 @@
             "height": 128.0,
             "type": "Boolean Box",
             "properties": {
-              "topic": "/SmartDashboard/Right Camera is connected",
+              "topic": "/Telemetry/Right Camera is connected",
               "period": 0.06,
               "data_type": "boolean",
               "true_color": 4283215696,

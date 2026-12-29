@@ -14,22 +14,28 @@ import org.littletonrobotics.junction.wpilog.WPILOGReader;
 import org.littletonrobotics.junction.wpilog.WPILOGWriter;
 
 import com.ctre.phoenix6.SignalLogger;
-import com.pathplanner.lib.util.PathPlannerLogging;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.net.WebServer;
-import edu.wpi.first.wpilibj.smartdashboard.Field2d;
-import edu.wpi.first.wpilibj.DataLogManager;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.Filesystem;
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.CommandScheduler;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.net.WebServer;
+import org.wpilib.smartdashboard.Field2d;
+import org.wpilib.system.DataLogManager;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.MatchState;
+import org.wpilib.system.Filesystem;
+import org.wpilib.telemetry.Telemetry;
+import org.wpilib.tunable.Tunables;
+import org.wpilib.command2.CommandScheduler;
 import frc.util.Elastic;
 
 
 public class Robot extends LoggedRobot {
     public static boolean isRedAlliance = false;
+
+    /**
+     * +X points at the blue wall since 2027, so the driving of blue drivers has to be flipped (it used to be red).
+     * false until the alliance is known
+     */
+    public static boolean isBlueAlliance = false;
 
     private static final Field2d field = new Field2d();
 
@@ -44,6 +50,7 @@ public class Robot extends LoggedRobot {
             //fix: PREVIOUS VERSION (before the fix):
             //    Logger.addDataReceiver(new WPILOGWriter()); 
             //    Logger.addDataReceiver(new NT4Publisher()); 
+            Logger.setVendorLogDirectory("/home/systemcore/logs/");
             Logger.addDataReceiver(new WPILOGWriter());
             Logger.addDataReceiver(new NT4Publisher());
         }
@@ -54,7 +61,7 @@ public class Robot extends LoggedRobot {
             setUseTiming(false); 
             String logPath = LogFileUtil.findReplayLog(); 
             Logger.setReplaySource(new WPILOGReader(logPath)); 
-            Logger.addDataReceiver(new WPILOGWriter(LogFileUtil.addPathSuffix(logPath, "_sim")));
+            Logger.addDataReceiver(new WPILOGWriter(LogFileUtil.addPathSuffix(logPath, "_sim")).withNoCompression());
         }
 
         SignalLogger.enableAutoLogging(false);
@@ -65,19 +72,19 @@ public class Robot extends LoggedRobot {
         Logger.start();
         new RobotContainer();
 
-        PathPlannerLogging.setLogTargetPoseCallback(pose -> Logger.recordOutput("Pathplanner/Current Path Target", pose));
-        PathPlannerLogging.setLogActivePathCallback(path -> Logger.recordOutput("Pathplanner/Current Path", path.toArray(new Pose2d[0])));
+        Tunables.publish("Command Scheduler", CommandScheduler.getInstance());
 
-        SmartDashboard.putData("Field", field);
-        SmartDashboard.putData("Command Scheduler", CommandScheduler.getInstance());
+        WebServer.start(5800, Filesystem.getDeployDirectory().getPath()); // lets Elastic download its layout
 
         Elastic.selectTab(1);
     }
 
 
     private static void updateAlliance() {
-        isRedAlliance = DriverStation.getAlliance().isPresent()
-                && DriverStation.getAlliance().get() == DriverStation.Alliance.Red;
+        Alliance alliance = MatchState.getAlliance().orElse(null);
+
+        isRedAlliance = alliance == Alliance.RED;
+        isBlueAlliance = alliance == Alliance.BLUE;
     }
 
     public static void clearObjectPoseField(String name) {
@@ -93,13 +100,9 @@ public class Robot extends LoggedRobot {
     }
 
     @Override
-    public void robotInit(){
-        WebServer.start(5800, Filesystem.getDeployDirectory().getPath());
-    }
-
-    @Override
     public void robotPeriodic() {
         CommandScheduler.getInstance().run();
+        Telemetry.log("Field", field);
 
         // RobotContainer.pollAlerts();
         // RobotContainer.updateElastic();

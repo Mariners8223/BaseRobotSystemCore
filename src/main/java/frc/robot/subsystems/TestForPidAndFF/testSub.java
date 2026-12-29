@@ -1,7 +1,7 @@
 package frc.robot.subsystems.TestForPidAndFF;
 
-import edu.wpi.first.units.measure.Voltage;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import org.wpilib.units.measure.Voltage;
+import org.wpilib.command2.SubsystemBase;
 import frc.robot.subsystems.TestForPidAndFF.testIO.testIOinputs;
 
 public class testSub extends SubsystemBase{

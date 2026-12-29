@@ -1,10 +1,8 @@
 package frc.util;
 
-import com.pathplanner.lib.config.PIDConstants;
-
-import edu.wpi.first.math.controller.PIDController;
-import edu.wpi.first.math.controller.ProfiledPIDController;
-import edu.wpi.first.math.trajectory.TrapezoidProfile;
+import org.wpilib.math.controller.PIDController;
+import org.wpilib.math.controller.ProfiledPIDController;
+import org.wpilib.math.trajectory.TrapezoidProfile;
 import java.util.Objects;
 
 public class PIDFGains {
@@ -131,17 +129,23 @@ public class PIDFGains {
       return new PIDFGains(controller.getP(), controller.getI(), controller.getD());
     }
 
-    public PIDConstants createPIDConstants(){
-      return new PIDConstants(_kP, _kI, _kD, Double.POSITIVE_INFINITY);
+    public PIDController createPIDController() {
+      return createPIDController(_Period);
     }
 
-    public PIDController createPIDController() {
-      var controller = new PIDController(_kP, _kI, _kD, _Period);
+    /**
+     * creates the pid controller for a loop that doesn't run at the period of the gains
+     *
+     * @param period the time between calls to calculate, in seconds
+     */
+    public PIDController createPIDController(double period) {
+      var controller = new PIDController(_kP, _kI, _kD, period);
       controller.setTolerance(_tolerance);
       controller.setIZone(_iZone);
       return controller;
     }
 
+    /** only works if the gains were created with a max velocity and a max acceleration (both have to be positive) */
     public ProfiledPIDController createProfiledPIDController() {
       var controller = new ProfiledPIDController(_kP, _kI, _kD, new TrapezoidProfile.Constraints(_maxVelocity , _maxAcceleration), _Period);
       controller.setTolerance(_tolerance);

@@ -1,10 +1,10 @@
 package frc.robot.subsystems.Vision;
 
-import edu.wpi.first.apriltag.AprilTagFieldLayout;
-import edu.wpi.first.apriltag.AprilTagFields;
-import edu.wpi.first.math.geometry.Rotation3d;
-import edu.wpi.first.math.geometry.Transform3d;
-import edu.wpi.first.math.util.Units;
+import org.wpilib.fields.Field;
+import org.wpilib.fields.Fields;
+import org.wpilib.math.geometry.Rotation3d;
+import org.wpilib.math.geometry.Transform3d;
+import org.wpilib.math.util.UnitConversions;
 
 //fix: PREVIOUS VERSION (before the fix):
 //    import org.photonvision.PhotonPoseEstimator;
@@ -24,7 +24,7 @@ public class VisionConstants {
     //fix: PREVIOUS VERSION (before the fix):
     //    public static final PhotonPoseEstimator.PoseStrategy FALLBACK_STRATEGY =
     //            PhotonPoseEstimator.PoseStrategy.LOWEST_AMBIGUITY;
-    public static final AprilTagFieldLayout FIELD_LAYOUT = AprilTagFieldLayout.loadField(AprilTagFields.k2026RebuiltWelded);
+    public static final Field FIELD_LAYOUT = Field.loadField(Fields.FRC_2026_REBUILT_WELDED);
 
     /** max |z| of a multi-tag robot pose in meters (the robot is on the floor, so a large z means a bad solve) */
     public static final double maxHeightDeviation = 0.1;
@@ -95,7 +95,7 @@ public class VisionConstants {
                 0.11143, 0.221, 0.52,
                 //0.13,0.32,0.52,
                 //0,7,16
-                new Rotation3d(Units.degreesToRadians(0), Units.degreesToRadians(-8), Units.degreesToRadians(-10))),
+                new Rotation3d(UnitConversions.degreesToRadians(0), UnitConversions.degreesToRadians(-8), UnitConversions.degreesToRadians(-10))),
                 //fix: CHANGE: thetaSTD 999 -> 0.3.
                 // REASON: with 999 vision could never correct the heading, so one wrong heading lasted the whole
                 // match. Now multi-tag frames correct the heading slowly (single-tag frames still give no heading,
@@ -115,7 +115,7 @@ public class VisionConstants {
                //fix: PREVIOUS VERSION (before the fix):
                //    new Rotation3d(Units.degreesToRadians(0), Units.degreesToRadians(-10), Units.degreesToRadians(0))),
                //    0.2, 999);
-               new Rotation3d(Units.degreesToRadians(0), Units.degreesToRadians(-10), Units.degreesToRadians(0))), // TODO verify yaw (0 vs 180)
+               new Rotation3d(UnitConversions.degreesToRadians(0), UnitConversions.degreesToRadians(-10), UnitConversions.degreesToRadians(0))), // TODO verify yaw (0 vs 180)
                //fix: CHANGE: thetaSTD 999 -> 0.3 (same reason as FRONT_CAMERA)
                0.2, 0.3);
 

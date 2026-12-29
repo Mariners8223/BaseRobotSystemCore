@@ -1,9 +1,9 @@
 package frc.robot.commands.Drive;
 
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.button.CommandPS5Controller;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.button.CommandDualSenseController;
 import frc.robot.Robot;
 import frc.robot.subsystems.DriveTrain.DriveBase;
 
@@ -15,12 +15,12 @@ import static frc.robot.subsystems.DriveTrain.DriveBaseConstants.DISTANCE_BETWEE
 public class DriveCommand extends Command {
 
     private final DriveBase driveBase;
-    private final CommandPS5Controller controller;
+    private final CommandDualSenseController controller;
     private static double MAX_FREE_WHEEL_SPEED;
     private static double MAX_OMEGA_RAD_PER_SEC;
     public static double driveBaseRadius = Math.hypot(DISTANCE_BETWEEN_WHEELS_HORIZONTAL / 2, DISTANCE_BETWEEN_WHEELS_VERTICAL / 2);
 
-    public DriveCommand(DriveBase driveBase, CommandPS5Controller controller) {
+    public DriveCommand(DriveBase driveBase, CommandDualSenseController controller) {
         this.driveBase = driveBase;
         this.controller = controller;
         addRequirements(this.driveBase);
@@ -32,7 +32,7 @@ public class DriveCommand extends Command {
 
     @Override
     public void initialize() {
-        driveBase.drive(new ChassisSpeeds());
+        driveBase.drive(new ChassisVelocities());
     }
 
     public static double deadBand(double value) {
@@ -57,7 +57,7 @@ public class DriveCommand extends Command {
         //calculates a value from 1 to the max wheel speed based on the R2 axis
         // double R2Axis = (1 - (0.5 + controller.getR2Axis() / 2)) * (driveBase.MAX_FREE_WHEEL_SPEED - 1) + 1;
         // double R2Axis  = 1 - (0.5 + controller.getRightTriggerAxis() / 2);
-        double R2Axis  = 1 - controller.getR2Axis();
+        double R2Axis  = 1 - controller.getR2();
 
         if(R2Axis <= 0.5) {
             R2Axis = 0.5;
@@ -72,7 +72,7 @@ public class DriveCommand extends Command {
         leftY *= R2Axis * MAX_FREE_WHEEL_SPEED;
         rightX *= R2Axis * MAX_OMEGA_RAD_PER_SEC;
 
-        ChassisSpeeds fieldRelativeSpeeds = new ChassisSpeeds(leftX, leftY, rightX);
+        ChassisVelocities fieldRelativeSpeeds = new ChassisVelocities(leftX, leftY, rightX);
 
         //fix: CHANGE: getRotation2d() (raw gyro) -> getHeading() (pose-estimator field heading).
         // REASON: the raw gyro is no longer reset to the field, and the estimator heading is the one vision can
@@ -81,9 +81,9 @@ public class DriveCommand extends Command {
         //    Rotation2d gyroAngle = driveBase.getRotation2d();
         Rotation2d gyroAngle = driveBase.getHeading();
 
-        if(Robot.isRedAlliance) gyroAngle = gyroAngle.plus(Rotation2d.fromDegrees(180));
+        if(Robot.isBlueAlliance) gyroAngle = gyroAngle.plus(Rotation2d.PI); // since 2027 +X points at the blue wall
 
-        ChassisSpeeds robotRelativeSpeeds = ChassisSpeeds.fromFieldRelativeSpeeds(fieldRelativeSpeeds, gyroAngle);
+        ChassisVelocities robotRelativeSpeeds = fieldRelativeSpeeds.toRobotRelative(gyroAngle);
 
         //drives the robot with the values
         driveBase.drive(robotRelativeSpeeds);

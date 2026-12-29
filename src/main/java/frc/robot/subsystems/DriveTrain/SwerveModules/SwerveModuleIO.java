@@ -3,14 +3,15 @@ package frc.robot.subsystems.DriveTrain.SwerveModules;
 import com.ctre.phoenix6.configs.CANcoderConfiguration;
 import com.ctre.phoenix6.hardware.CANcoder;
 import com.ctre.phoenix6.signals.*;
-import edu.wpi.first.math.kinematics.SwerveModuleState;
-import edu.wpi.first.wpilibj.DutyCycleEncoder;
+import frc.util.CanConfig;
+import org.wpilib.math.kinematics.SwerveModuleVelocity;
+import org.wpilib.hardware.rotation.DutyCycleEncoder;
 import org.littletonrobotics.junction.AutoLog;
 
 public abstract class SwerveModuleIO{
     @AutoLog
     static class SwerveModuleIOInputs {
-        public SwerveModuleState currentState = new SwerveModuleState();
+        public SwerveModuleVelocity currentState = new SwerveModuleVelocity();
 
         public double drivePositionMeters = 0.0;
 
@@ -76,7 +77,7 @@ public abstract class SwerveModuleIO{
     /**
      * configures the absolute encoder (duty cycle encoder)
      *
-     * @param absEncoderID the port of the abs encoder on the rio
+     * @param absEncoderID the port of the abs encoder on the robot controller
      * @param zeroOffset   the zero offsets of the abs encoder
      * @return the configured abs encoder
      */
@@ -92,7 +93,7 @@ public abstract class SwerveModuleIO{
      * @return the configured CANCoder
      */
     protected CANcoder configCANCoder(int absEncoderID, double absoluteEncoderZeroOffset, int updateRate) {
-        CANcoder canCoder = new CANcoder(absEncoderID);
+        CANcoder canCoder = new CANcoder(absEncoderID, CanConfig.ctreBus(CanConfig.DEFAULT_PORT));
 
         CANcoderConfiguration config = new CANcoderConfiguration();
         canCoder.getConfigurator().apply(config);

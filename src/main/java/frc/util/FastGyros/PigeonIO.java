@@ -3,13 +3,12 @@ package frc.util.FastGyros;
 import com.ctre.phoenix6.BaseStatusSignal;
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.hardware.Pigeon2;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.units.measure.Angle;
-import edu.wpi.first.units.measure.AngularVelocity;
-import edu.wpi.first.units.measure.LinearAcceleration;
-import edu.wpi.first.util.sendable.SendableBuilder;
-
-import java.util.LinkedList;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.units.measure.Angle;
+import org.wpilib.units.measure.AngularVelocity;
+import org.wpilib.hardware.bus.CANPort;
+import org.wpilib.units.measure.LinearAcceleration;
+import frc.util.CanConfig;
 
 public class PigeonIO extends GyroIO{
 
@@ -29,16 +28,22 @@ public class PigeonIO extends GyroIO{
 
 
     public PigeonIO(int canID) {
-        pigeon = new Pigeon2(canID);
+        this(CanConfig.DEFAULT_PORT, canID);
+    }
 
-        LinkedList<BaseStatusSignal> signals = new LinkedList<>();
+    /**
+     * @param canPort the Systemcore CAN port the pigeon is wired to
+     * @param canID the id of the pigeon
+     */
+    public PigeonIO(CANPort canPort, int canID) {
+        pigeon = new Pigeon2(canID, CanConfig.ctreBus(canPort));
 
         yaw = pigeon.getYaw();
         pitch = pigeon.getPitch();
         roll = pigeon.getRoll();
         accelerationX = pigeon.getAccelerationX();
         accelerationY = pigeon.getAccelerationY();
-        yawRate = pigeon.getAngularVelocityZWorld();
+        yawRate = pigeon.getAngularVelocityZProj(); // the World signals are slow by default since Phoenix 2027, Proj replaces them
 
         //fix: CHANGE: yaw and yawRate 50 Hz -> 100 Hz.
         // REASON: with a 50 Hz signal and a 50 Hz robot loop, the heading could be up to 20 ms old when read. At 100 Hz
@@ -63,16 +68,7 @@ public class PigeonIO extends GyroIO{
 
         pigeon.optimizeBusUtilization();
 
-        signals.add(yaw);
-        signals.add(pitch);
-        signals.add(roll);
-        signals.add(accelerationX);
-        signals.add(accelerationY);
-        signals.add(yawRate);
-
-        this.signals = new StatusSignal[signals.size()];
-
-        signals.toArray(this.signals);
+        signals = new BaseStatusSignal[]{yaw, pitch, roll, accelerationX, accelerationY, yawRate};
     }
 
     @Override
@@ -132,10 +128,5 @@ public class PigeonIO extends GyroIO{
     @Override
     public void reset(Rotation2d newAngle) {
         pigeon.setYaw(newAngle.getDegrees());
-    }
-
-    @Override
-    public void initSendable(SendableBuilder builder) {
-        pigeon.initSendable(builder);
     }
 }

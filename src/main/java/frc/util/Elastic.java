@@ -5,24 +5,20 @@
 
 package frc.util;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import edu.wpi.first.networktables.NetworkTableInstance;
-import edu.wpi.first.networktables.PubSubOption;
-import edu.wpi.first.networktables.StringPublisher;
-import edu.wpi.first.networktables.StringTopic;
+import org.wpilib.networktables.NetworkTableInstance;
+import org.wpilib.networktables.PubSubOption;
+import org.wpilib.networktables.StringPublisher;
+import org.wpilib.networktables.StringTopic;
 
 public final class Elastic {
   private static final StringTopic notificationTopic =
       NetworkTableInstance.getDefault().getStringTopic("/Elastic/RobotNotifications");
   private static final StringPublisher notificationPublisher =
-      notificationTopic.publish(PubSubOption.sendAll(true), PubSubOption.keepDuplicates(true));
+      notificationTopic.publish(PubSubOption.SEND_ALL, PubSubOption.KEEP_DUPLICATES);
   private static final StringTopic selectedTabTopic =
       NetworkTableInstance.getDefault().getStringTopic("/Elastic/SelectedTab");
   private static final StringPublisher selectedTabPublisher =
-      selectedTabTopic.publish(PubSubOption.keepDuplicates(true));
-  private static final ObjectMapper objectMapper = new ObjectMapper();
+      selectedTabTopic.publish(PubSubOption.KEEP_DUPLICATES);
 
   /**
    * Sends an notification to the Elastic dashboard. The notification is serialized as a JSON string
@@ -31,11 +27,7 @@ public final class Elastic {
    * @param notification the {@link Notification} object containing notification details
    */
   public static void sendNotification(Notification notification) {
-    try {
-      notificationPublisher.set(objectMapper.writeValueAsString(notification));
-    } catch (JsonProcessingException e) {
-      e.printStackTrace();
-    }
+    notificationPublisher.set(notification.toJson());
   }
 
   /**
@@ -67,22 +59,16 @@ public final class Elastic {
    * notification is displayed on the dashboard.
    */
   public static class Notification {
-    @JsonProperty("level")
     private NotificationLevel level;
 
-    @JsonProperty("title")
     private String title;
 
-    @JsonProperty("description")
     private String description;
 
-    @JsonProperty("displayTime")
     private int displayTimeMillis;
 
-    @JsonProperty("width")
     private double width;
 
-    @JsonProperty("height")
     private double height;
 
     /**
@@ -372,6 +358,35 @@ public final class Elastic {
     public Notification withNoAutoDismiss() {
       setDisplayTimeMillis(0);
       return this;
+    }
+
+    /** WPILib 2027 no longer includes Jackson, so the JSON is written by hand */
+    private String toJson() {
+      return "{\"level\":"
+          + quote(level.name())
+          + ",\"title\":"
+          + quote(title)
+          + ",\"description\":"
+          + quote(description)
+          + ",\"displayTime\":"
+          + displayTimeMillis
+          + ",\"width\":"
+          + width
+          + ",\"height\":"
+          + height
+          + "}";
+    }
+
+    private static String quote(String text) {
+      if (text == null) return "null";
+
+      StringBuilder json = new StringBuilder("\"");
+      for (char c : text.toCharArray()) {
+        if (c == '"' || c == '\\') json.append('\\').append(c);
+        else if (c < ' ') json.append(String.format("\\u%04x", (int) c));
+        else json.append(c);
+      }
+      return json.append('"').toString();
     }
 
     /**

@@ -4,10 +4,10 @@
 
 package frc.robot;
 
-import edu.wpi.first.math.geometry.Pose2d;
-import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.units.Measure;
-import edu.wpi.first.units.Unit;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.units.Measure;
+import org.wpilib.units.Unit;
 
 /**
  * The Constants class provides a convenient place for teams to hold robot-wide numerical or boolean
@@ -44,17 +44,38 @@ public final class Constants {
             public static final double MANUAL_SHOOTING_DISTANCE = 1.8;
     }
     public static class FieldConstants{
-        public static final Pose2d HUB_POSITION = new Pose2d(4.611,4.046,new Rotation2d());
+        /** the size of the 2026 Rebuilt (Welded) field, in meters */
+        public static final double FIELD_LENGTH = 16.541;
+        public static final double FIELD_WIDTH = 8.069;
 
-        public static final double RED_ALLIANCE_ZONE_X = 12;
-        public static final double BLUE_ALLIANCE_ZONE_X = 4;
+        /**
+         * Since 2027, 0,0 is the center of the field, +X points at the blue wall and +Y is to the left of it.
+         * Until 2026, 0,0 was the corner of the blue wall and +X pointed at the red wall.
+         *
+         * @param x the x of the pose in the coordinates of 2026
+         * @param y the y of the pose in the coordinates of 2026
+         * @param rotation the rotation of the pose in the coordinates of 2026
+         * @return the same place on the field, in the coordinates of 2027
+         */
+        public static Pose2d fromBlueCorner(double x, double y, Rotation2d rotation) {
+            return new Pose2d(FIELD_LENGTH / 2 - x, FIELD_WIDTH / 2 - y, rotation.plus(Rotation2d.PI));
+        }
+
+        /** the hub of the blue alliance */
+        public static final Pose2d HUB_POSITION = fromBlueCorner(4.611, 4.046, Rotation2d.ZERO);
+
+        /** the robot is in the red alliance zone when its x is SMALLER than this (it was bigger until 2026) */
+        public static final double RED_ALLIANCE_ZONE_X = FIELD_LENGTH / 2 - 12;
+        /** the robot is in the blue alliance zone when its x is BIGGER than this (it was smaller until 2026) */
+        public static final double BLUE_ALLIANCE_ZONE_X = FIELD_LENGTH / 2 - 4;
         public static final double DISTANCE_FROM_TRENCH_TO_CLOSE_HOOD = 0.5;
     }
 
+    /** the names are from the 2026 field drawing (blue wall on the left) */
     public static class TrenchLocations{
-        public static final Pose2d upRightTrench = new Pose2d(5.825,7.341, new Rotation2d());
-        public static final Pose2d upLeftTrench = new Pose2d(3.573,7.341, new Rotation2d());
-        public static final Pose2d downRightTrench = new Pose2d(5.760,0.652, new Rotation2d());
-        public static final Pose2d downLeftTrench = new Pose2d(3.560,0.652, new Rotation2d());
+        public static final Pose2d upRightTrench = FieldConstants.fromBlueCorner(5.825, 7.341, Rotation2d.ZERO);
+        public static final Pose2d upLeftTrench = FieldConstants.fromBlueCorner(3.573, 7.341, Rotation2d.ZERO);
+        public static final Pose2d downRightTrench = FieldConstants.fromBlueCorner(5.760, 0.652, Rotation2d.ZERO);
+        public static final Pose2d downLeftTrench = FieldConstants.fromBlueCorner(3.560, 0.652, Rotation2d.ZERO);
     }
 }

@@ -1,26 +1,31 @@
 package frc.util.MarinersController;
 
-import edu.wpi.first.math.MathUtil;
-import edu.wpi.first.math.controller.PIDController;
-import edu.wpi.first.math.trajectory.TrapezoidProfile;
-import edu.wpi.first.wpilibj.Alert;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.RobotState;
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
+import org.wpilib.math.util.MathUtil;
+import org.wpilib.math.controller.PIDController;
+import org.wpilib.math.trajectory.TrapezoidProfile;
+import org.wpilib.util.Alert;
+import org.wpilib.driverstation.DriverStationErrors;
+import org.wpilib.driverstation.RobotState;
+import org.wpilib.math.trajectory.TrapezoidProfileSample;
+import org.wpilib.system.Timer;
+import org.wpilib.telemetry.Telemetry;
+import org.wpilib.tunable.Tunables;
 import frc.util.FFController;
 import frc.util.FFGains;
 import frc.util.PIDFGains;
 import org.littletonrobotics.junction.AutoLog;
 import org.littletonrobotics.junction.Logger;
 
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * A class to control a motor controller
  * this holds the pid controller, feed forward, and profile of the controller
  * this class is used to interface with the motor controller
- * you can run a pid controller on the roborio or the motor controller
+ * you can run a pid controller on the robot controller (Systemcore) or the motor controller
  * you can also add a motion profile to the controller
  * also you can add a feed forward to the controller that is based on the measurement (or static)
  * this class is abstract and is meant to be extended for specific motor controllers
@@ -109,8 +114,8 @@ public abstract class MarinersController {
      */
     public enum ControllerLocation {
         /**
-         * the controller is running on the roborio
-         * that means the pid is calculated on the roborio and the output is sent to the motor controller
+         * the controller is running on the robot controller (Systemcore)
+         * that means the pid is calculated on the robot controller and the output is sent to the motor controller
          * (more can bus traffic)
          */
         RIO,
@@ -118,7 +123,7 @@ public abstract class MarinersController {
         /**
          * the controller is running on the motor controller
          * that means the pid is calculated on the motor controller, and the output is sent to the motor,
-         * but also there is a motion profile on the roborio that can be used
+         * but also there is a motion profile on the robot controller that can be used
          * (less can bus traffic)
          */
         MOTOR
@@ -191,7 +196,7 @@ public abstract class MarinersController {
     /**
      * The measurements of the system (position, velocity, acceleration)
      */
-    protected MarinersMeasurements measurements = new MarinersMeasurements(() -> 0.0, 1);
+    protected volatile MarinersMeasurements measurements = new MarinersMeasurements(() -> 0.0, 1);
 
     /**
      * The frequency that the controller runs at
@@ -201,12 +206,12 @@ public abstract class MarinersController {
     /**
      * The PID controller used for the controller
      */
-    private PIDController pidController;
+    private volatile PIDController pidController;
 
     /**
     * The FF controller used for the controller
     */
-    private FFController ffController;
+    private volatile FFController ffController;
 
     /**
      * The feed forward variable used for calculating the output
@@ -214,14 +219,14 @@ public abstract class MarinersController {
     private volatile double feedForward = 0;
 
     /**
-     * The profile used for the controller
+     * The constraints of the profile used for the controller
      */
-    private TrapezoidProfile profile;
+    private volatile TrapezoidProfile.Constraints profileConstraints;
 
     /**
      * The maximum and minimum output of the controller in volts
      */
-    private double[] maxMinOutput = {12, -12};
+    private volatile double[] maxMinOutput = {12, -12};
 
     /**
      * The lock for the setpoint of the controller
@@ -229,13 +234,6 @@ public abstract class MarinersController {
      * (locks when setpoint, goal, or control mode is being changed or used)
      */
     private final ReentrantLock setpointLock = new ReentrantLock();
-
-    /**
-     * The lock for the measurements of the controller
-     * this is used to prevent the measurements from being changed while the controller is running
-     * (locks when measurements are being updated or being used)
-     */
-    private final ReentrantLock measurementLock = new ReentrantLock();
 
     /**
      * The control mode of the controller
@@ -269,20 +267,20 @@ public abstract class MarinersController {
      * the array should be the minimum value first then the maximum
      * units are the units of the measurements
      */
-    private Double[] wrappingMinMax;
+    private volatile Double[] wrappingMinMax;
 
     /**
      * the soft limits of the controller,
      * the first value is the minimum value and the second value is the maximum value
      * units are the units of the measurements
      */
-    private Double[] softLimits;
+    private volatile Double[] softLimits;
 
     /**
      * The deadband of the motor in voltage
      * if the motor output is less than this value, the motor will not put out any power
      */
-    private double motorVoltageDeadBand = 0.0;
+    private volatile double motorVoltageDeadBand = 0.0;
 
     /**
      * motor name
@@ -297,12 +295,12 @@ public abstract class MarinersController {
     /**
      * if the pid tuning is running
      */
-    private boolean isRunningPIDTuning = false;
+    private volatile boolean isRunningPIDTuning = false;
 
     /**
      * the current pid gains (used for pid tuning)
      */
-    private PIDFGains currentGains;
+    private volatile PIDFGains currentGains;
 
     /**
      * the arbitrary feed forward used for using a feed forward that is set by the reference
@@ -315,12 +313,7 @@ public abstract class MarinersController {
     public void runController() {
         double dt = 1 / RUN_HZ;
 
-        try {
-            measurementLock.lock();
-            measurements.update(dt);
-        } finally {
-            measurementLock.unlock();
-        }
+        measurements.update(dt);
 
         if (isRunningPIDTuning && location == ControllerLocation.MOTOR) {
             PIDFGains newGains = PIDFGains.fromController(pidController);
@@ -381,7 +374,10 @@ public abstract class MarinersController {
             double lastProfileVelocity = setpoint.velocity;
 
             //calculate the motion profile
-            if (controlMode.needMotionProfile()) setpoint = profile.calculate(1 / RUN_HZ, setpoint, goal);
+            if (controlMode.needMotionProfile()) {
+                TrapezoidProfileSample next = TrapezoidProfile.generate(profileConstraints, setpoint, goal).sampleAt(dt);
+                setpoint = new TrapezoidProfile.State(next.position, next.velocity);
+            }
         
             //calculate the feed forward
             if (ffController != null) {
@@ -417,7 +413,7 @@ public abstract class MarinersController {
             }
 
         //sends the motor output to the motor
-        setOutput(MathUtil.clamp(output, maxMinOutput[1], maxMinOutput[0]), ControlMode.Voltage, 0);
+        setOutput(Math.clamp(output, maxMinOutput[1], maxMinOutput[0]), ControlMode.Voltage, 0);
 
         } finally {
             setpointLock.unlock();
@@ -434,7 +430,7 @@ public abstract class MarinersController {
 
     private double checkSoftLimitForPosition(double setPoint){
         if(softLimits == null) return setPoint;
-        return MathUtil.clamp(setPoint, softLimits[0], softLimits[1]);
+        return Math.clamp(setPoint, softLimits[0], softLimits[1]);
     }
 
     protected abstract void setOutput(double output, ControlMode controlMode, double feedForward);
@@ -462,16 +458,12 @@ public abstract class MarinersController {
             setpointLock.unlock();
         }
 
-        //locks and updates the measurements of the controller (position, velocity, acceleration)
-        try {
-            measurementLock.lock();
+        //updates the measurements of the controller (position, velocity, acceleration)
+        inputs.position = measurements.getPosition();
+        inputs.velocity = measurements.getVelocity();
+        inputs.acceleration = measurements.getAcceleration();
 
-            inputs.position = measurements.getPosition();
-            inputs.velocity = measurements.getVelocity();
-            inputs.acceleration = measurements.getAcceleration();
-        } finally {
-            measurementLock.unlock();
-        }
+        if (isRunningPIDTuning) Telemetry.log(name + "FeedForward", feedForward);
 
         updateInputs(motorInputs);
 
@@ -507,12 +499,7 @@ public abstract class MarinersController {
      * @return the current position of the motor after gear ratio
      */
     public double getPosition() {
-        try {
-            measurementLock.lock();
-            return measurements.getPosition();
-        } finally {
-            measurementLock.unlock();
-        }
+        return measurements.getPosition();
     }
 
     /**
@@ -521,12 +508,7 @@ public abstract class MarinersController {
      * @return the current velocity of the motor after gear ratio
      */
     public double getVelocity() {
-        try {
-            measurementLock.lock();
-            return measurements.getVelocity();
-        } finally {
-            measurementLock.unlock();
-        }
+        return measurements.getVelocity();
     }
 
     /**
@@ -535,12 +517,7 @@ public abstract class MarinersController {
      * @return the current acceleration of the motor after gear ratio
      */
     public double getAcceleration() {
-        try {
-            measurementLock.lock();
-            return measurements.getAcceleration();
-        } finally {
-            measurementLock.unlock();
-        }
+        return measurements.getAcceleration();
     }
 
     /**
@@ -629,7 +606,7 @@ public abstract class MarinersController {
         if (controlMode.needPID()) Objects.requireNonNull(pidController, "PID control on mode requires pid gains");
 
         if (controlMode.needMotionProfile())
-            Objects.requireNonNull(profile, "Profiled control mode requires a profile");
+            Objects.requireNonNull(profileConstraints, "Profiled control mode requires a profile");
 
         try {
             setpointLock.lock();
@@ -643,7 +620,7 @@ public abstract class MarinersController {
             }
 
             if (controlMode == ControlMode.Follower) {
-                DriverStation.reportError("cannot set reference to a follower motor", true);
+                DriverStationErrors.reportError("cannot set reference to a follower motor", true);
                 return;
             }
 
@@ -652,9 +629,9 @@ public abstract class MarinersController {
             this.arbitraryFeedForward = arbitraryFeedForward;
 
             switch (controlMode) {
-                case Voltage -> this.setpoint.position = MathUtil.clamp(setpoint, maxMinOutput[1], maxMinOutput[0]);
+                case Voltage -> this.setpoint.position = Math.clamp(setpoint, maxMinOutput[1], maxMinOutput[0]);
                 case DutyCycle ->
-                        this.setpoint.position = MathUtil.clamp(setpoint, maxMinOutput[1] / 12, maxMinOutput[0] / 12);
+                        this.setpoint.position = Math.clamp(setpoint, maxMinOutput[1] / 12, maxMinOutput[0] / 12);
                 case Position, Velocity -> this.setpoint.position = setpoint;
                 case ProfiledPosition, ProfiledVelocity -> this.goal = new TrapezoidProfile.State(setpoint, 0);
 
@@ -679,7 +656,7 @@ public abstract class MarinersController {
         if (controlMode.needPID()) Objects.requireNonNull(pidController, "PID control on mode requires pid gains");
 
         if (controlMode.needMotionProfile())
-            Objects.requireNonNull(profile, "Profiled control mode requires a profile");
+            Objects.requireNonNull(profileConstraints, "Profiled control mode requires a profile");
 
         try {
             setpointLock.lock();
@@ -694,7 +671,7 @@ public abstract class MarinersController {
             }
 
             if (controlMode == ControlMode.Follower) {
-                DriverStation.reportError("cannot set reference to a follower motor", true);
+                DriverStationErrors.reportError("cannot set reference to a follower motor", true);
                 return;
             }
 
@@ -703,9 +680,9 @@ public abstract class MarinersController {
             this.arbitraryFeedForward = 0;
 
             switch (controlMode) {
-                case Voltage -> this.setpoint.position = MathUtil.clamp(setpoint, maxMinOutput[1], maxMinOutput[0]);
+                case Voltage -> this.setpoint.position = Math.clamp(setpoint, maxMinOutput[1], maxMinOutput[0]);
                 case DutyCycle ->
-                        this.setpoint.position = MathUtil.clamp(setpoint, maxMinOutput[1] / 12, maxMinOutput[0] / 12);
+                        this.setpoint.position = Math.clamp(setpoint, maxMinOutput[1] / 12, maxMinOutput[0] / 12);
                 case Position, Velocity -> this.setpoint.position = setpoint;
                 case ProfiledPosition, ProfiledVelocity -> this.goal = new TrapezoidProfile.State(setpoint, 0);
                 default -> stopMotorOutput();
@@ -737,7 +714,7 @@ public abstract class MarinersController {
 
         Objects.requireNonNull(pidController, "PID control on mode requires pid gains");
 
-        Objects.requireNonNull(profile, "Profiled control mode requires a profile");
+        Objects.requireNonNull(profileConstraints, "Profiled control mode requires a profile");
 
         try {
             setpointLock.lock();
@@ -752,7 +729,7 @@ public abstract class MarinersController {
             }
 
             if (controlMode == ControlMode.Follower) {
-                DriverStation.reportError("cannot set reference to a follower motor", true);
+                DriverStationErrors.reportError("cannot set reference to a follower motor", true);
                 return;
             }
 
@@ -815,7 +792,7 @@ public abstract class MarinersController {
      *
      * @param voltage the voltage output of the controller
      */
-    public void setVoltage(edu.wpi.first.units.measure.Voltage voltage) {
+    public void setVoltage(org.wpilib.units.measure.Voltage voltage) {
         setVoltage(voltage.baseUnitMagnitude());
     }
 
@@ -840,7 +817,7 @@ public abstract class MarinersController {
 
         this.currentGains = gains;
 
-        pidController = gains.createPIDController();
+        pidController = gains.createPIDController(1 / RUN_HZ);
         setPIDFMotor(gains);
         if (gains.getFGains() != null) setFF(gains.getFGains());
     }
@@ -894,36 +871,71 @@ public abstract class MarinersController {
         wrappingMinMax = minMax;
     }
 
+    /** how often the same problem can be sent to the driver station (in seconds) */
+    private static final double REPORT_PERIOD_SECONDS = 1;
+
+    /** a problem of the motor, the alert stays on the dashboard until the problem is gone */
+    private static final class Report {
+        private final Alert alert;
+        private double lastReportTime = Double.NEGATIVE_INFINITY;
+
+        private Report(String text, Alert.Level level) {
+            alert = new Alert(text, level);
+        }
+    }
+
+    private final Map<String, Report> reports = new ConcurrentHashMap<>();
+
     /**
-     * reports an error to the driver station and the smart dashboard
+     * turns on the alert of the message, and sends it to the driver station (not more than once every
+     * {@link #REPORT_PERIOD_SECONDS}, because a disconnected motor fails every time the controller runs)
+     */
+    private void report(String message, String text, Alert.Level level) {
+        Report report = reports.computeIfAbsent(message, key -> new Report(text, level));
+
+        synchronized (report) {
+            report.alert.setText(text);
+            report.alert.set(true);
+
+            double now = Timer.getMonotonicTimestamp();
+            if (now - report.lastReportTime < REPORT_PERIOD_SECONDS) return;
+            report.lastReportTime = now;
+        }
+
+        if (level == Alert.Level.HIGH) DriverStationErrors.reportError(text, false);
+        else DriverStationErrors.reportWarning(text, false);
+    }
+
+    /**
+     * reports an error to the driver station and the dashboard
      *
      * @param message the message to report (for example, "error setting current limits")
      * @param error   the error code (for example, "current limit too low")
      */
     protected void reportError(String message, String error) {
-
-        String send = message + " for " + name + " motor with errorCode: " + error;
-
-        DriverStation.reportError(send, false);
-
-        try (Alert alert = new Alert(send, Alert.AlertType.kError)) {
-            alert.set(true);
-        }
+        report(message, message + " for " + name + " motor with errorCode: " + error, Alert.Level.HIGH);
     }
 
     /**
-     * reports a warning to the driver station and the smart dashboard
+     * reports a warning to the driver station and the dashboard
      *
      * @param message the message to report (for example, "warning setting current limits")
      */
     protected void reportWarning(@SuppressWarnings("SameParameterValue") String message) {
+        report(message, message + " for " + name, Alert.Level.MEDIUM);
+    }
 
-        String send = message + " for " + name;
+    /**
+     * turns off the alert of an error that was reported before (does nothing if there wasn't one)
+     *
+     * @param message the same message that was given to {@link #reportError(String, String)}
+     */
+    protected void clearError(String message) {
+        Report report = reports.get(message);
+        if (report == null) return;
 
-        DriverStation.reportWarning(send, false);
-
-        try (Alert alert = new Alert(send, Alert.AlertType.kWarning)) {
-            alert.set(true);
+        synchronized (report) {
+            report.alert.set(false);
         }
     }
 
@@ -999,7 +1011,7 @@ public abstract class MarinersController {
 
         this.currentGains = gains;
 
-        pidController = gains.createPIDController();
+        pidController = gains.createPIDController(1 / RUN_HZ);
 
         setPIDFMotor(gains);
 
@@ -1026,7 +1038,7 @@ public abstract class MarinersController {
     }
 
     /**
-     * sends the pid to the smart dashboard
+     * sends the pid to the dashboard (the pid values are in Tunables, the feed forward is in Telemetry)
      * that way you can change the pid values on the fly
      * WARNING this will break the feed forward if it is not static (base on the measurement)
      * if using a controller that is on the rio, you can't stop the values from being updated on the board
@@ -1034,13 +1046,9 @@ public abstract class MarinersController {
      * (both of them until you restart the code)
      */
     public void startPIDTuning() {
-        SmartDashboard.putData(name + "FeedForward", builder ->
-                builder.addDoubleProperty("feedForward", this::getFeedForward,
-                        null));
-
         isRunningPIDTuning = true;
 
-        SmartDashboard.putData(name + "PID", pidController);
+        Tunables.publish(name + "PID", pidController);
     }
 
     /**
@@ -1106,18 +1114,6 @@ public abstract class MarinersController {
     /**
      * sets the profile of the controller
      *
-     * @param profile the profile of the controller
-     *                (needs to be appropriately set for the control mode)
-     *                normally, this would be the max velocity and acceleration of the controlled value,
-     *                but if used profiled velocity control, this would be the max acceleration and jerk
-     */
-    public void setProfile(TrapezoidProfile profile) {
-        this.profile = profile;
-    }
-
-    /**
-     * sets the profile of the controller
-     *
      * @param constraints the constraints of the profile (needs to be appropriately set for the control mode)
      *                    normally, this would be the max velocity and acceleration of the controlled value,
      *                    but if used profiled velocity control, this would be the max acceleration and jerk
@@ -1126,7 +1122,7 @@ public abstract class MarinersController {
 
         Objects.requireNonNull(constraints, "Constraints cannot be null");
 
-        profile = new TrapezoidProfile(constraints);
+        profileConstraints = constraints;
     }
 
     /**
@@ -1136,7 +1132,7 @@ public abstract class MarinersController {
      * @param second_derivative the max value of the second derivative of the controlled value (for example, if using position control, this would be acceleration)
      */
     public void setProfile(double first_derivative, double second_derivative) {
-        profile = new TrapezoidProfile(new TrapezoidProfile.Constraints(first_derivative, second_derivative));
+        profileConstraints = new TrapezoidProfile.Constraints(first_derivative, second_derivative);
     }
 
     /**

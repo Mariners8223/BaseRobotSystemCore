@@ -3,6 +3,7 @@ package frc.util.MarinersController;
 import com.revrobotics.*;
 import com.revrobotics.spark.ClosedLoopSlot;
 import com.revrobotics.spark.SparkBase;
+import com.revrobotics.spark.SparkExtended;
 import com.revrobotics.spark.SparkFlex;
 import com.revrobotics.spark.SparkLowLevel;
 import com.revrobotics.spark.SparkMax;
@@ -12,13 +13,15 @@ import com.revrobotics.spark.config.AbsoluteEncoderConfig;
 import com.revrobotics.spark.config.ClosedLoopConfig;
 import com.revrobotics.spark.config.ExternalEncoderConfig;
 import com.revrobotics.spark.config.SignalsConfig;
-import com.revrobotics.spark.config.SparkBaseConfig;
+import com.revrobotics.spark.config.SparkExtendedConfig;
 import com.revrobotics.spark.config.SparkFlexConfig;
 import com.revrobotics.spark.config.SparkMaxConfig;
 import com.revrobotics.spark.FeedbackSensor;
 import com.revrobotics.spark.config.SparkBaseConfig.IdleMode;
 
-import edu.wpi.first.math.trajectory.TrapezoidProfile;
+import org.wpilib.hardware.bus.CANPort;
+import org.wpilib.math.trajectory.TrapezoidProfile;
+import frc.util.CanConfig;
 import frc.util.PIDFGains;
 
 import java.util.function.Function;
@@ -34,9 +37,10 @@ import java.util.function.Function;
 public class MarinersSparkBase extends MarinersController {
 
     private static final int APPLIED_OUTPUT_PERIOD_MS = 10;
-    private static final int PRIMARY_ENCODER_POSITION_PERIOD_MS = 20;
-    private static final int PRIMARY_ENCODER_VELOCITY_PERIOD_MS = 20;
+    private static final int PRIMARY_ENCODER_POSITION_PERIOD_MS = 10;
+    private static final int PRIMARY_ENCODER_VELOCITY_PERIOD_MS = 10;
     private static final int BUS_VOLTAGE_PERIOD_MS = 20;
+    private static final int OUTPUT_CURRENT_PERIOD_MS = 20;
     private static final int FAULTS_PERIOD_MS = 20;
     private static final int MOTOR_TEMPERATURE_PERIOD_MS = 20;
     private static final int ABSOLUTE_ENCODER_POSITION_PERIOD_MS = 20;
@@ -53,13 +57,13 @@ public class MarinersSparkBase extends MarinersController {
     /**
      * the motor controller object
      */
-    private final SparkBase motor;
+    private final SparkExtended motor;
 
     /**
      * the configuration for the motor controller
      * used for setting the motor controller's settings
      */
-    private final SparkBaseConfig config;
+    private final SparkExtendedConfig config;
 
     /**
      * the type of motor controller
@@ -78,8 +82,8 @@ public class MarinersSparkBase extends MarinersController {
 
         super.setMeasurements(
                 new MarinersMeasurements(
-                        encoder::getPosition,
-                        () -> encoder.getVelocity() / 60,
+                        () -> encoder.getPosition().get(),
+                        () -> encoder.getVelocity().get() / 60,
                         gearRatio
                 )
         );
@@ -100,13 +104,13 @@ public class MarinersSparkBase extends MarinersController {
                 primaryEncoderPositionPeriodMs(PRIMARY_ENCODER_POSITION_PERIOD_MS).
                 primaryEncoderVelocityPeriodMs(PRIMARY_ENCODER_VELOCITY_PERIOD_MS).
                 busVoltagePeriodMs(BUS_VOLTAGE_PERIOD_MS).
+                outputCurrentPeriodMs(OUTPUT_CURRENT_PERIOD_MS).
                 faultsPeriodMs(FAULTS_PERIOD_MS).
                 motorTemperaturePeriodMs(MOTOR_TEMPERATURE_PERIOD_MS);
 
         config.voltageCompensation(12);
 
         REVLibError error = sparkBase.configure(config, ResetMode.kResetSafeParameters, PersistMode.kNoPersistParameters);
-        sparkBase.configure(config, com.revrobotics.ResetMode.kResetSafeParameters, com.revrobotics.PersistMode.kNoPersistParameters);
 
         reportError("Error configuring motor", error);
     }
@@ -121,6 +125,21 @@ public class MarinersSparkBase extends MarinersController {
      * @param name the name of the motor controller
      */
     public MarinersSparkBase(String name, ControllerLocation location, int id, boolean isBrushless, MotorType type) {
+        this(name, location, CanConfig.DEFAULT_PORT, id, isBrushless, type);
+    }
+
+    /**
+     * creates a new spark motor controller
+     * this will create a motor that can only be controlled by duty cycle or voltage
+     * until {@link #setPIDF(PIDFGains)} is called
+     * @param name the name of the motor controller
+     * @param location the location of the motor controller
+     * @param canPort the Systemcore CAN port the motor is wired to
+     * @param id the id of the motor controller
+     * @param isBrushless if the motor is brushless
+     * @param type the type of motor controller
+     */
+    public MarinersSparkBase(String name, ControllerLocation location, CANPort canPort, int id, boolean isBrushless, MotorType type) {
         super(name, location);
 
         this.type = type;
@@ -134,9 +153,9 @@ public class MarinersSparkBase extends MarinersController {
 
         motor = switch (type) {
             case SPARK_MAX ->
-                    new SparkMax(id, motorType);
+                    new SparkMax(canPort, id, motorType);
             case SPARK_FLEX ->
-                    new SparkFlex(id, motorType);
+                    new SparkFlex(canPort, id, motorType);
         };
 
         configSparkBase(motor);
@@ -180,11 +199,11 @@ public class MarinersSparkBase extends MarinersController {
      * @param isBrushless if the motor is brushless
      * @param type the type of motor controller
      * @param gains the PIDF gains for the motor controller
-     * @param profile the trapezoid profile for the motor controller (used for motion profiling)
+     * @param profile the trapezoid profile constraints for the motor controller (used for motion profiling)
      * @param gearRatio the gear ratio of the motor controller (the value that the measurements will be divided by)
      * @param name the name of the motor controller
      */
-    public MarinersSparkBase(String name, ControllerLocation location, int id, boolean isBrushless, MotorType type, PIDFGains gains, TrapezoidProfile profile, double gearRatio) {
+    public MarinersSparkBase(String name, ControllerLocation location, int id, boolean isBrushless, MotorType type, PIDFGains gains, TrapezoidProfile.Constraints profile, double gearRatio) {
         this(name, location, id, isBrushless, type);
 
         super.setPIDF(gains);
@@ -200,10 +219,10 @@ public class MarinersSparkBase extends MarinersController {
      * @param isBrushless if the motor is brushless
      * @param type the type of motor controller
      * @param gains the PIDF gains for the motor controller
-     * @param profile the trapezoid profile for the motor controller (used for motion profiling)
+     * @param profile the trapezoid profile constraints for the motor controller (used for motion profiling)
      * @param name the name of the motor controller
      */
-    public MarinersSparkBase(String name, ControllerLocation location, int id, boolean isBrushless, MotorType type, PIDFGains gains, TrapezoidProfile profile) {
+    public MarinersSparkBase(String name, ControllerLocation location, int id, boolean isBrushless, MotorType type, PIDFGains gains, TrapezoidProfile.Constraints profile) {
         this(name, location, id, isBrushless, type, gains, profile, 1);
     }
 
@@ -246,7 +265,7 @@ public class MarinersSparkBase extends MarinersController {
 
         RelativeEncoder encoder = sparkFlex.getExternalEncoder();
 
-        AbsoluteEncoder absoluteEncoder = getAbsoluteEncoder(inverted, zeroOffset, gearRatio);
+        AbsoluteEncoder absoluteEncoder = getAbsoluteEncoder(inverted, zeroOffset);
 
         REVLibError error;
 
@@ -254,9 +273,7 @@ public class MarinersSparkBase extends MarinersController {
 
         ExternalEncoderConfig externalEncoderConfig = config.externalEncoder;
 
-        externalEncoderConfig.inverted(inverted).
-        positionConversionFactor(gearRatio).
-        velocityConversionFactor(gearRatio);
+        externalEncoderConfig.inverted(inverted);
 
         config.signals.externalOrAltEncoderPosition((int) (1000 / RUN_HZ)).
         externalOrAltEncoderVelocity((int) (1000 / RUN_HZ)).
@@ -269,12 +286,12 @@ public class MarinersSparkBase extends MarinersController {
 
         reportError("Error configuring motor with external encoder", error);
 
-        encoder.setPosition(absoluteEncoder.getPosition());
+        encoder.setPosition(absoluteEncoder.getPosition().get());
 
         super.setMeasurements(
                 new MarinersMeasurements(
-                        encoder::getPosition,
-                        () -> encoder.getVelocity() / 60,
+                        () -> encoder.getPosition().get(),
+                        () -> encoder.getVelocity().get() / 60,
                         gearRatio
                 )
         );
@@ -300,7 +317,7 @@ public class MarinersSparkBase extends MarinersController {
      * @param gearRatio the gear ratio of the motor controller (the value that the measurements will be divided by) (need to add this if using a gear ratio between the encoder and the motor)
      */
     public void useExternalAbsoluteEncoder(boolean inverted, double zeroOffset, double gearRatio){
-        AbsoluteEncoder encoder = getAbsoluteEncoder(inverted, zeroOffset, gearRatio);
+        AbsoluteEncoder encoder = getAbsoluteEncoder(inverted, zeroOffset);
 
         config.closedLoop.feedbackSensor(FeedbackSensor.kAbsoluteEncoder);
 
@@ -310,7 +327,7 @@ public class MarinersSparkBase extends MarinersController {
 
         super.setMeasurements(
                 new MarinersMeasurements(
-                        encoder::getPosition,
+                        () -> encoder.getPosition().get(),
                         gearRatio
                 )
         );
@@ -329,20 +346,18 @@ public class MarinersSparkBase extends MarinersController {
 
     /**
      * gets the absolute encoder for the motor controller
+     * (REVLib 2027 has no conversion factors, the gear ratio is only used in {@link MarinersMeasurements})
      * @param inverted if the encoder is inverted
      * @param zeroOffset the zero offset for the encoder
-     * @param gearRatio the gear ratio of the motor controller
      * @return the absolute encoder for the motor controller
      */
-    private AbsoluteEncoder getAbsoluteEncoder(boolean inverted, double zeroOffset, double gearRatio){
+    private AbsoluteEncoder getAbsoluteEncoder(boolean inverted, double zeroOffset){
         AbsoluteEncoder encoder = motor.getAbsoluteEncoder();
 
         AbsoluteEncoderConfig encoderConfig = config.absoluteEncoder;
 
         encoderConfig.inverted(inverted).
-        zeroOffset(zeroOffset).
-        positionConversionFactor(gearRatio).
-        velocityConversionFactor(gearRatio);
+        zeroOffset(zeroOffset);
 
         config.signals.absoluteEncoderPositionPeriodMs((int) (1000 / RUN_HZ))
         .absoluteEncoderVelocityPeriodMs((int) (1000 / RUN_HZ));
@@ -389,9 +404,8 @@ public class MarinersSparkBase extends MarinersController {
 
 
     private void reportError(String message, REVLibError error){
-        if(error != REVLibError.kOk){
-            super.reportError(message, error.name());
-        }
+        if(error != REVLibError.kOk) super.reportError(message, error.name());
+        else super.clearError(message);
     }
 
     /**
@@ -404,11 +418,11 @@ public class MarinersSparkBase extends MarinersController {
 
     @Override
     protected void updateInputs(MotorInputs inputs) {
-        inputs.currentOutput = motor.getOutputCurrent();
-        inputs.dutyCycle = motor.getAppliedOutput();
-        inputs.voltageInput = motor.getBusVoltage();
+        inputs.currentOutput = motor.getOutputCurrent().get();
+        inputs.dutyCycle = motor.getAppliedOutput().get();
+        inputs.voltageInput = motor.getBusVoltage().get();
         inputs.voltageOutput = inputs.dutyCycle * inputs.voltageInput;
-        inputs.temperature = motor.getMotorTemperature();
+        inputs.temperature = motor.getMotorTemperature().get();
         inputs.currentDraw = ((inputs.currentOutput * inputs.voltageInput + ENERGY_LOSS_WATTS) / inputs.voltageInput);
         inputs.powerOutput = inputs.voltageOutput * inputs.currentOutput;
         inputs.powerDraw = inputs.voltageInput * inputs.currentDraw;
@@ -423,6 +437,9 @@ public class MarinersSparkBase extends MarinersController {
         }
 
         MarinersSparkBase base = (MarinersSparkBase)master;
+
+        if (base.getMotor().getCanPort() != motor.getCanPort())
+            throw new IllegalArgumentException("a follower has to be on the same CAN port as the motor it follows");
 
         config.follow(base.getMotor(), invert);
 
@@ -488,7 +505,7 @@ public class MarinersSparkBase extends MarinersController {
 
     @Override
     protected void setMotorDeadBandDutyCycleMotor(double deadBand) {
-        reportWarning("Dead band for spark controllers is only available for controllers running on rio");
+        reportWarning("Dead band for spark controllers is only available for controllers running on the robot controller");
     }
 
     @Override
@@ -507,11 +524,11 @@ public class MarinersSparkBase extends MarinersController {
 
     @Override
     protected void setOutput(double output, ControlMode controlMode, double feedForward) {
-        SparkBase.ControlType controlType = switch (controlMode){
-            case Voltage -> SparkBase.ControlType.kVoltage;
-            case Position, ProfiledPosition -> SparkBase.ControlType.kPosition;
-            case Velocity, ProfiledVelocity -> SparkBase.ControlType.kVelocity;
-            default -> SparkBase.ControlType.kDutyCycle;
+        SparkLowLevel.ControlType controlType = switch (controlMode){
+            case Voltage -> SparkLowLevel.ControlType.kVoltage;
+            case Position, ProfiledPosition -> SparkLowLevel.ControlType.kPosition;
+            case Velocity, ProfiledVelocity -> SparkLowLevel.ControlType.kVelocity;
+            default -> SparkLowLevel.ControlType.kDutyCycle;
         };
 
         // REVLibError error = motor.getClosedLoopController().setReference(output, controlType, 0, feedForward);

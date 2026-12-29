@@ -3,7 +3,7 @@ package frc.robot.subsystems.DriveTrain.SwerveModules;
 import com.ctre.phoenix6.hardware.CANcoder;
 import com.ctre.phoenix6.signals.MagnetHealthValue;
 
-import edu.wpi.first.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Rotation2d;
 import frc.util.MarinersController.*;
 
 public class SwerveModuleIODevBot extends SwerveModuleIO {
@@ -65,7 +65,7 @@ public class SwerveModuleIODevBot extends SwerveModuleIO {
     @Override
     public void updateInputs(SwerveModuleIOInputsAutoLogged inputs) {
         inputs.currentState.angle = Rotation2d.fromRotations(steerMotor.getPosition());
-        inputs.currentState.speedMetersPerSecond = driveMotor.getVelocity();
+        inputs.currentState.velocity = driveMotor.getVelocity();
 
         inputs.drivePositionMeters = driveMotor.getPosition();
 

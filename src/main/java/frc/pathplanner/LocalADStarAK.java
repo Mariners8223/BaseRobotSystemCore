@@ -1,7 +1,7 @@
-package frc.util;
+package frc.pathplanner;
 
-import edu.wpi.first.math.Pair;
-import edu.wpi.first.math.geometry.Translation2d;
+import org.wpilib.util.Pair;
+import org.wpilib.math.geometry.Translation2d;
 import com.pathplanner.lib.path.GoalEndState;
 import com.pathplanner.lib.path.PathConstraints;
 import com.pathplanner.lib.path.PathPlannerPath;

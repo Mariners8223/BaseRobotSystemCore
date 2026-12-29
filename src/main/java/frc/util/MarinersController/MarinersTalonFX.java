@@ -13,13 +13,12 @@ import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 import com.ctre.phoenix6.signals.MotorAlignmentValue;
 
-
-import edu.wpi.first.units.measure.Current;
-import edu.wpi.first.units.measure.Temperature;
-import edu.wpi.first.units.measure.Voltage;
+import org.wpilib.units.measure.Current;
+import org.wpilib.units.measure.Temperature;
+import org.wpilib.units.measure.Voltage;
+import org.wpilib.hardware.bus.CANPort;
+import frc.util.CanConfig;
 import frc.util.PIDFGains;
-
-import java.util.LinkedList;
 
 /**
  * A class to control a TalonFX motor controller
@@ -55,6 +54,14 @@ public class MarinersTalonFX extends MarinersController {
 
     private final BaseStatusSignal[] signals;
 
+    // the control requests are reused, so nothing is allocated every loop
+    private final PositionVoltage positionRequest = new PositionVoltage(0);
+    private final VelocityVoltage velocityRequest = new VelocityVoltage(0);
+    private final VoltageOut voltageRequest = new VoltageOut(0);
+    private final DutyCycleOut dutyCycleRequest = new DutyCycleOut(0);
+    private final StaticBrake brakeRequest = new StaticBrake();
+    private final CoastOut coastRequest = new CoastOut();
+
     /**
      * create a new measurement object for the motor
      * using the built-in position, velocity, and acceleration
@@ -72,10 +79,17 @@ public class MarinersTalonFX extends MarinersController {
         );
     }
 
-    public MarinersTalonFX(String name, ControllerLocation location, int id, double gearRatio){
+    /**
+     * creates the controller
+     * @param name the name of the controller (for logging)
+     * @param location the location of the controller (RIO or MOTOR)
+     * @param canPort the Systemcore CAN port the motor is wired to
+     * @param gearRatio the gear ratio of the motor
+     */
+    public MarinersTalonFX(String name, ControllerLocation location, CANPort canPort, int id, double gearRatio){
         super(name, location);
 
-        this.motor = createMotor(id);
+        this.motor = createMotor(canPort, id);
 
         this.deviceTemp = motor.getDeviceTemp();
         this.supplyCurrent = motor.getSupplyCurrent();
@@ -84,20 +98,14 @@ public class MarinersTalonFX extends MarinersController {
         this.motorVoltage = motor.getMotorVoltage();
         this.dutyCycle = motor.getDutyCycle();
 
-        LinkedList<BaseStatusSignal> signals = new LinkedList<>();
-
-        signals.add(deviceTemp);
-        signals.add(supplyCurrent);
-        signals.add(statorCurrent);
-        signals.add(supplyVoltage);
-        signals.add(motorVoltage);
-        signals.add(dutyCycle);
-
-        this.signals = new BaseStatusSignal[signals.size()];
-
-        signals.toArray(this.signals);
+        this.signals = new BaseStatusSignal[]{
+                deviceTemp, supplyCurrent, statorCurrent, supplyVoltage, motorVoltage, dutyCycle};
 
         super.setMeasurements(createMeasurement(gearRatio));
+    }
+
+    public MarinersTalonFX(String name, ControllerLocation location, int id, double gearRatio){
+        this(name, location, CanConfig.DEFAULT_PORT, id, gearRatio);
     }
 
     /**
@@ -127,7 +135,19 @@ public class MarinersTalonFX extends MarinersController {
      * @param gearRatio the gear ratio of the motor
      */
     public MarinersTalonFX(String name, ControllerLocation location, int id, PIDFGains gains, double gearRatio){
-        this(name, location, id, gearRatio);
+        this(name, location, CanConfig.DEFAULT_PORT, id, gains, gearRatio);
+    }
+
+    /**
+     * creates the controller
+     * @param name the name of the controller (for logging)
+     * @param location the location of the controller (RIO or MOTOR)
+     * @param canPort the Systemcore CAN port the motor is wired to
+     * @param gains the PIDF gains for the controller
+     * @param gearRatio the gear ratio of the motor
+     */
+    public MarinersTalonFX(String name, ControllerLocation location, CANPort canPort, int id, PIDFGains gains, double gearRatio){
+        this(name, location, canPort, id, gearRatio);
 
         setPIDF(gains);
     }
@@ -141,11 +161,12 @@ public class MarinersTalonFX extends MarinersController {
 
     /**
      * creates a new TalonFX motor controller
+     * @param canPort the Systemcore CAN port the motor is wired to
      * @param id the id of the motor controller
      * @return the new motor controller
      */
-    private TalonFX createMotor(int id){
-        TalonFX talonFX = new TalonFX(id);
+    private TalonFX createMotor(CANPort canPort, int id){
+        TalonFX talonFX = new TalonFX(id, CanConfig.ctreBus(canPort));
 
         talonFX.getConfigurator().apply(new TalonFXConfiguration());
 
@@ -228,7 +249,7 @@ public class MarinersTalonFX extends MarinersController {
         motorOutputConfig.PeakReverseDutyCycle = -Math.abs(min / 12);
 
         config.Voltage.PeakForwardVoltage = max;
-        config.Voltage.PeakReverseVoltage = Math.abs(min);
+        config.Voltage.PeakReverseVoltage = -Math.abs(min); // the reverse limit has to be negative
 
         StatusCode error = motor.getConfigurator().apply(config);
         reportError("Error setting max and min output", error);
@@ -271,7 +292,7 @@ public class MarinersTalonFX extends MarinersController {
         NeutralModeValue mode = brake ? NeutralModeValue.Brake : NeutralModeValue.Coast;
 
         config.MotorOutput.NeutralMode = mode;
-        motor.setNeutralMode(mode);
+        reportError("Error setting idle mode", motor.configNeutralMode(mode));
     }
 
     @Override
@@ -288,18 +309,21 @@ public class MarinersTalonFX extends MarinersController {
         inputs.dutyCycle = dutyCycle.getValueAsDouble();
     }
 
-@Override
-protected void setMotorFollower(MarinersController master, boolean invert) {
-    MarinersTalonFX base = (MarinersTalonFX) master;
+    @Override
+    protected void setMotorFollower(MarinersController master, boolean invert) {
+        MarinersTalonFX base = (MarinersTalonFX) master;
 
-    Follower follower = new Follower(
-        base.getMotor().getDeviceID(),
-        invert ? MotorAlignmentValue.Opposed : MotorAlignmentValue.Aligned
-    );
+        if (!base.getMotor().getNetwork().equals(motor.getNetwork()))
+            throw new IllegalArgumentException("a follower has to be on the same CAN port as the motor it follows");
 
-    StatusCode error = motor.setControl(follower);
-    reportError("Error setting follower", error);
-}
+        Follower follower = new Follower(
+            base.getMotor().getDeviceID(),
+            invert ? MotorAlignmentValue.Opposed : MotorAlignmentValue.Aligned
+        );
+
+        StatusCode error = motor.setControl(follower);
+        reportError("Error setting follower", error);
+    }
 
     @Override
     protected void stopMotorOutput() {
@@ -312,27 +336,26 @@ protected void setMotorFollower(MarinersController master, boolean invert) {
      * @param error the error code
      */
     private void reportError(String message, StatusCode error) {
-        if(error != StatusCode.OK){
-            super.reportError(message, error.name());
-        }
+        if(error != StatusCode.OK) super.reportError(message, error.name());
+        else super.clearError(message);
     }
 
     @Override
     protected void setOutput(double motorOutput, ControlMode controlMode, double feedForward) {
          ControlRequest request = switch (controlMode){
-                case Position, ProfiledPosition -> new PositionVoltage(motorOutput)
+                case Position, ProfiledPosition -> positionRequest.withPosition(motorOutput)
                         .withFeedForward(feedForward);
 
-                case Velocity, ProfiledVelocity -> new VelocityVoltage(motorOutput)
+                case Velocity, ProfiledVelocity -> velocityRequest.withVelocity(motorOutput)
                         .withFeedForward(feedForward);
 
-                case Voltage -> new VoltageOut(motorOutput);
+                case Voltage -> voltageRequest.withOutput(motorOutput);
 
-                case DutyCycle -> new DutyCycleOut(motorOutput);
+                case DutyCycle -> dutyCycleRequest.withOutput(motorOutput);
 
                 default -> config.MotorOutput.NeutralMode == NeutralModeValue.Brake ?
-                        new StaticBrake() :
-                        new CoastOut();
+                        brakeRequest :
+                        coastRequest;
             };
 
             StatusCode error = motor.setControl(request);

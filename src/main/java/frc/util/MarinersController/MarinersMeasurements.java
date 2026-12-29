@@ -1,49 +1,50 @@
 package frc.util.MarinersController;
 
-import java.util.function.Supplier;
+import java.util.function.DoubleSupplier;
 
 /**
  * A class to measure the position, velocity, and acceleration of a system
  * used in conjunction with the {@link MarinersController} class
  * can calculate the velocity and acceleration from the position
  * or can use the built-in measurements of the motor controller
+ * {@link #update(double)} runs on the controller thread, the values can be read from any thread
  */
 public class MarinersMeasurements {
     /**
      * the supplier for the position of the system
      */
-    private Supplier<Double> position;
+    private DoubleSupplier position;
 
     /**
      * the supplier for the velocity of the system
      * (can be calculated from the position)
      */
-    private Supplier<Double> velocity;
+    private DoubleSupplier velocity;
 
     /**
      * the supplier for the acceleration of the system
      * (can be calculated from the velocity)
      */
-    private Supplier<Double> acceleration;
+    private DoubleSupplier acceleration;
 
 
     /**
      * the current position of the system (after gear ratio)
      * update when {@link #update(double)} is called
      */
-    private double currentPosition;
+    private volatile double currentPosition;
 
     /**
      * the current velocity of the system (after gear ratio)
      * update when {@link #update(double)} is called
      */
-    private double currentVelocity;
+    private volatile double currentVelocity;
 
     /**
      * the current acceleration of the system (after gear ratio)
      * update when {@link #update(double)} is called
      */
-    private double currentAcceleration;
+    private volatile double currentAcceleration;
 
     /**
      * the gear ratio of the system
@@ -65,9 +66,9 @@ public class MarinersMeasurements {
     public void update(double dt){
         this.dt = dt;
 
-        currentPosition = position.get() / gearRatio;
-        currentVelocity = velocity.get() / gearRatio;
-        currentAcceleration = acceleration.get() / gearRatio;
+        currentPosition = position.getAsDouble() / gearRatio;
+        currentVelocity = velocity.getAsDouble() / gearRatio;
+        currentAcceleration = acceleration.getAsDouble() / gearRatio;
     }
 
     /**
@@ -106,7 +107,7 @@ public class MarinersMeasurements {
      * sets the supplier for the position of the system
      * @param position the supplier for the position of the system (before gear ratio)
      */
-    public void setPositionSupplier(Supplier<Double> position){
+    public void setPositionSupplier(DoubleSupplier position){
         this.position = position;
     }
 
@@ -114,7 +115,7 @@ public class MarinersMeasurements {
      * sets the supplier for the velocity of the system
      * @param velocity the supplier for the velocity of the system (before gear ratio)
      */
-    public void setVelocitySupplier(Supplier<Double> velocity){
+    public void setVelocitySupplier(DoubleSupplier velocity){
         this.velocity = velocity;
     }
 
@@ -122,7 +123,7 @@ public class MarinersMeasurements {
      * sets the supplier for the acceleration of the system
      * @param acceleration the supplier for the acceleration of the system (before gear ratio)
      */
-    public void setAccelerationSupplier(Supplier<Double> acceleration){
+    public void setAccelerationSupplier(DoubleSupplier acceleration){
         this.acceleration = acceleration;
     }
 
@@ -141,7 +142,7 @@ public class MarinersMeasurements {
      * @param acceleration the supplier for the acceleration of the system (before gear ratio)
      * @param gearRatio the value the original measurements are divided by
      */
-    public MarinersMeasurements(Supplier<Double> position, Supplier<Double> velocity, Supplier<Double> acceleration, double gearRatio){
+    public MarinersMeasurements(DoubleSupplier position, DoubleSupplier velocity, DoubleSupplier acceleration, double gearRatio){
         this.gearRatio = gearRatio;
 
         setPositionSupplier(position);
@@ -154,7 +155,7 @@ public class MarinersMeasurements {
      * @param position the supplier for the position of the system (before gear ratio)
      * @param gearRatio the value the original measurements are divided by
      */
-    public MarinersMeasurements(Supplier<Double> position, double gearRatio){
+    public MarinersMeasurements(DoubleSupplier position, double gearRatio){
         this.gearRatio = gearRatio;
 
         setPositionSupplier(position);
@@ -169,7 +170,7 @@ public class MarinersMeasurements {
      * @param velocity the supplier for the velocity of the system (before gear ratio)
      * @param gearRatio the value the original measurements are divided by
      */
-    public MarinersMeasurements(Supplier<Double> position, Supplier<Double> velocity, double gearRatio){
+    public MarinersMeasurements(DoubleSupplier position, DoubleSupplier velocity, double gearRatio){
         this.gearRatio = gearRatio;
 
         setPositionSupplier(position);
@@ -182,11 +183,11 @@ public class MarinersMeasurements {
      * create the velocity supplier from the position supplier
      * @param position the supplier for the position of the system (before gear ratio)
      */
-    private void createVelocitySupplier(Supplier<Double> position){
-        double[] lastPosition = {position.get()};
+    private void createVelocitySupplier(DoubleSupplier position){
+        double[] lastPosition = {position.getAsDouble()};
 
         velocity = () -> {
-            double currentPosition = position.get();
+            double currentPosition = position.getAsDouble();
 
             double velocity = (currentPosition - lastPosition[0]) / dt;
 
@@ -200,11 +201,11 @@ public class MarinersMeasurements {
      * create the acceleration supplier from the velocity supplier
      * @param velocity the supplier for the velocity of the system (before gear ratio)
      */
-    private void createAccelerationSupplier(Supplier<Double> velocity){
-        double[] lastVelocity = {velocity.get()};
+    private void createAccelerationSupplier(DoubleSupplier velocity){
+        double[] lastVelocity = {velocity.getAsDouble()};
 
         acceleration = () -> {
-            double currentVelocity = velocity.get();
+            double currentVelocity = velocity.getAsDouble();
 
             double acceleration = (currentVelocity - lastVelocity[0]) / dt;
 
