@@ -3,6 +3,8 @@
 Base code that we fork every season. Java, command-based (Commands V2), WPILib 2027 on Systemcore.
 Keep changes here reusable. Season-specific code belongs in that season's fork.
 
+When you write code, We like when you occasionally explain the programming patterns you use with examples and context from what youre building for me.
+
 ## Commands V2, not V3
 We use WPILib **Commands V2**. Do not use Commands V3, and do not migrate code to it.
 - Import from `org.wpilib.command2`. The vendordep is `vendordeps/CommandsV2.json`.
