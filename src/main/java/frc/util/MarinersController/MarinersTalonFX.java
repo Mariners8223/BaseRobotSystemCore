@@ -4,6 +4,7 @@ import com.ctre.phoenix6.BaseStatusSignal;
 import com.ctre.phoenix6.StatusCode;
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.configs.CurrentLimitsConfigs;
+import com.ctre.phoenix6.configs.MotionMagicConfigs;
 import com.ctre.phoenix6.configs.MotorOutputConfigs;
 import com.ctre.phoenix6.configs.Slot0Configs;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
@@ -17,6 +18,7 @@ import com.ctre.phoenix6.signals.MotorAlignmentValue;
 import edu.wpi.first.units.measure.Current;
 import edu.wpi.first.units.measure.Temperature;
 import edu.wpi.first.units.measure.Voltage;
+import edu.wpi.first.wpilibj.DriverStation;
 import frc.util.PIDFGains;
 
 import java.util.LinkedList;
@@ -55,6 +57,8 @@ public class MarinersTalonFX extends MarinersController {
 
     private final BaseStatusSignal[] signals;
 
+    private final MotionMagicVelocityVoltage velocityRequest = new MotionMagicVelocityVoltage(0);
+    private final MotionMagicVoltage positionRequest = new MotionMagicVoltage(0);
     /**
      * create a new measurement object for the motor
      * using the built-in position, velocity, and acceleration
@@ -187,19 +191,51 @@ public class MarinersTalonFX extends MarinersController {
         return talonFX;
     }
 
+    public void setMotionMagicMotor(PIDFGains pidfgains) {
+        Slot0Configs gains = new Slot0Configs()
+                .withKS(pidfgains.getFGains().getS())
+                .withKV(pidfgains.getFGains().getV())
+                .withKA(pidfgains.getFGains().getA())
+                .withKP(pidfgains.getP())
+                .withKI(pidfgains.getI())
+                .withKD(pidfgains.getD());
+
+        MotionMagicConfigs ramp = new MotionMagicConfigs()
+                .withMotionMagicAcceleration(pidfgains.getMaxAcceleration())
+                .withMotionMagicJerk(pidfgains.getMaxJerk());
+
+        checkStatus("gains", motor.getConfigurator().apply(gains));
+        checkStatus("ramp limits", motor.getConfigurator().apply(ramp));
+    }
+
+    private void checkStatus(String what, StatusCode status) {
+        if (!status.isOK()) {
+            DriverStation.reportError("Error setting motor Motion Magic " + what + ": " + status.getName(), false);
+        }
+    }
 
     @Override
     protected void setPIDFMotor(PIDFGains gains) {
         Slot0Configs slot0 = new Slot0Configs();
 
-        slot0.kP = gains.getP() / measurements.getGearRatio() / 12;
+        slot0.kP = gains.getP() / measurements.getGearRatio();
 
-        slot0.kI = gains.getI() / measurements.getGearRatio() / 12;
+        slot0.kI = gains.getI() / measurements.getGearRatio();
 
-        slot0.kD = gains.getD() / measurements.getGearRatio() / 12;
+        slot0.kD = gains.getD() / measurements.getGearRatio();
 
         StatusCode error = motor.getConfigurator().apply(slot0);
         reportError("Error setting PIDF gains", error);
+    }
+
+    protected void setControl(ControlMode controlMode, double setpoint) {
+        ControlRequest request = switch (controlMode) {
+            case ProfiledVelocity -> velocityRequest.withVelocity(setpoint);
+            case ProfiledPosition -> positionRequest.withPosition(setpoint);
+            default -> throw new IllegalArgumentException("Motion Magic can't run in " + controlMode + " mode");
+        };
+
+        reportError("Error setting Motion Magic target", motor.setControl(request));
     }
 
     @Override

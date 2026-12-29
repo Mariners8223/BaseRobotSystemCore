@@ -13,6 +13,7 @@ import frc.util.PIDFGains;
 import org.littletonrobotics.junction.AutoLog;
 import org.littletonrobotics.junction.Logger;
 
+import java.security.MessageDigest;
 import java.util.Objects;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -144,7 +145,7 @@ public abstract class MarinersController {
         */
         PIVOT
     }
- 
+    
     @AutoLog
     public static class BaseControllerInputs {
         public double position = 0;
@@ -299,6 +300,7 @@ public abstract class MarinersController {
      */
     private boolean isRunningPIDTuning = false;
 
+    private boolean motionMagicEnabled = false;
     /**
      * the current pid gains (used for pid tuning)
      */
@@ -322,14 +324,14 @@ public abstract class MarinersController {
             measurementLock.unlock();
         }
 
-        if (isRunningPIDTuning && location == ControllerLocation.MOTOR) {
-            PIDFGains newGains = PIDFGains.fromController(pidController);
+        if (isRunningPIDTuning && (location == ControllerLocation.MOTOR || motionMagicEnabled)) {
+            PIDFGains newGains = currentGains.withPID(pidController.getP(), pidController.getI(), pidController.getD());
             if (!newGains.equals(currentGains)) {
-                setPIDFMotor(newGains);
+                if (motionMagicEnabled) setMotionMagicMotor(newGains);
+                else setPIDFMotor(newGains);
                 currentGains = newGains;
             }
         }
-
         double output;
         ControlMode controlMode;
 
@@ -341,7 +343,7 @@ public abstract class MarinersController {
             if (controlMode == ControlMode.Follower || controlMode == ControlMode.Stopped) {
                 return;
             }
-
+            boolean useMagicMotion = useMagicMotion
             if(!controlMode.isPositionControl() && softLimits != null){
                 if(measurements.getPosition() >= softLimits[1] && setpoint.position > 0){
                     setpoint.position = 0;
@@ -350,7 +352,7 @@ public abstract class MarinersController {
                     setpoint.position = 0;
 
                 }
-            }
+            } 
             else{
                 setpoint.position = checkSoftLimitForPosition(setpoint.position);
 
@@ -387,7 +389,7 @@ public abstract class MarinersController {
             if (ffController != null) {
                     feedForward = switch (controlMode) {
                     // go to a position, no planned speed → only kS to beat friction
-                    case Position -> ffController.calculateStatic(setpoint.position - measurement);
+                    case Position -> ffController.calculateStatic(setpoint.position - measurement, currentGains.getTolerance(), measurement);
 
                     // go to a position smoothly → v from the profile, a = change in v per loop
                     case ProfiledPosition -> ffController.calculate(setpoint.velocity, (setpoint.velocity - lastProfileVelocity) / dt, measurement);
@@ -847,6 +849,7 @@ public abstract class MarinersController {
 
     protected abstract void setPIDFMotor(PIDFGains gains);
 
+
     /**
     * sets the ff gains of the controller
     *
@@ -862,6 +865,13 @@ public abstract class MarinersController {
 
     /** pushes the ff gains to the motor (only motors that support it override this) */
     protected void setFFMotor(FFGains gains) {};
+
+    public void setMotionMagic(PIDFGains gains) {
+        Objects.requireNonNull(gains, "Gains cannot be null");
+        setMotionMagicMotor(gains);
+    }
+
+    protected void setMotionMagicMotor(PIDFGains gains) {};
 
     /**
     * sets the current limit and current threshold for the motor
@@ -986,43 +996,10 @@ public abstract class MarinersController {
     }
 
     /**
-     * sets the pid gains and feed forward of the controller
-     *
-     * @param gains       the pid gains of the controller (F is ignored)
-     * @param feedForward the function that calculates the feed forward of the controller based on the measurement
-     */
-    public void setPIDF(PIDFGains gains, Double feedForward) {
-
-        Objects.requireNonNull(gains, "Gains cannot be null");
-
-        Objects.requireNonNull(feedForward, "Feed forward cannot be null");
-
-        this.currentGains = gains;
-
-        pidController = gains.createPIDController();
-
-        setPIDFMotor(gains);
-
-        if (gains.getFGains() != null) {
-            setFF(gains.getFGains());
-        }
-
-        this.feedForward = feedForward;
-    }
-    /**
     * gets the feedforward in a function
     */
-    public double getFeedForward() {
-        return feedForward;
-    }
-    /**
-     * sets the feedforward to a function
-     *
-     * @param feedForward should return the feedForward value (units are Volts / reference Units)
-     */
-    public void setFeedForward(double feedForward) {
-
-        this.feedForward = feedForward;
+    public FFGains getFeedForward() {
+        return currentGains.getFGains();
     }
 
     /**
@@ -1034,9 +1011,6 @@ public abstract class MarinersController {
      * (both of them until you restart the code)
      */
     public void startPIDTuning() {
-        SmartDashboard.putData(name + "FeedForward", builder ->
-                builder.addDoubleProperty("feedForward", this::getFeedForward,
-                        null));
 
         isRunningPIDTuning = true;
 

@@ -7,15 +7,17 @@ import frc.util.MarinersController.MarinersController.GravityType;
 
 public class testConstants {
     public static final MarinersController.GravityType GRAVITY_TYPE = MarinersController.GravityType.NONE;
-    public static final double kp = 0;
+    public static final double kp = 0.2;
     public static final double ki = 0;
     public static final double kd = 0;
     
-
-    public static final double ks = 0.0057965;
-    public static final double kv = 0.11371;
-    public static final double ka = 0.0048359;
+    public static final double ks = 0.312;
+    public static final double kv = 0.1196;
+    public static final double ka = 0.0273;
     public static final double kg = 0;
+
+    public static final double MOTION_MAGIC_ACCELERATION = 50;
+    public static final double MOTION_MAGIC_JERK = 500;
 
     public static final FFGains FF_GAINS = new FFGains(ks,kv,ka,kg, GravityType.NONE);
     public static final PIDFGains PIDF_GAINS = new PIDFGains(kp, ki, kd,FF_GAINS);

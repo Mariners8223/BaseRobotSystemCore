@@ -13,6 +13,9 @@ public class testSub extends SubsystemBase{
     public void setRPM(double RPM) {
         io.setReference(RPM);
     }
+    public void stop() {
+        io.stop();
+    }
     public void setVoltage(Voltage voltage) {
         io.setVoltage(voltage);
     }

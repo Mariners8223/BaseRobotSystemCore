@@ -12,7 +12,6 @@ public class testSysid {
 
 
     public testSysid(testSub test) {
-        test = new testSub();
         testRoutine = new SysIdRoutine(
            new SysIdRoutine.Config(
             null,null,null, (state) -> Logger.recordOutput("SysIDStates/Test", state.toString())

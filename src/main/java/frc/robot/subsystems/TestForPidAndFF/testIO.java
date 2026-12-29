@@ -13,4 +13,5 @@ public interface testIO {
     public void update(testIOinputs inputs);
     public void setReference(double RPM);
     public void setVoltage(Voltage voltage);
+    public void stop();
 }

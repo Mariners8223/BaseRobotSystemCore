@@ -184,7 +184,7 @@ public class FFController implements Sendable, AutoCloseable {
         double staticV = Math.abs(velocitySetpoint) < 1e-3 ? 0 : m_ks * Math.signum(velocitySetpoint);
         double gravityV = switch (m_gravityType) {
             case NONE -> 0.0;
-            case PIVOT -> m_kg * Math.cos(Units.rotationsToRadians(measuredPosition));
+            case PIVOT -> calculateGravity(measuredPosition);
             case ELEVATOR -> m_kg;
         };
         m_lastOutput  = staticV + gravityV + m_kv * velocitySetpoint + m_ka * accelerationSetpoint;
@@ -236,9 +236,19 @@ public class FFController implements Sendable, AutoCloseable {
     *         toward the setpoint.
     */
 
-    public double calculateStatic(double error) {
-        m_lastOutput = Math.abs(error) < 1e-4 ? 0 : m_ks * Math.signum(error);
+    public double calculateStatic(double error, double tolerance, double measuredPosition) {
+        double staticV = Math.abs(error) <= Math.max(tolerance, 1e-4) ? 0 : m_ks * Math.signum(error);
+        m_lastOutput = staticV + calculateGravity(measuredPosition);
         return m_lastOutput;
+    }
+
+    /** the voltage needed to hold against gravity */
+    public double calculateGravity(double measuredPosition) {
+    return switch (m_gravityType) {
+        case NONE -> 0.0;
+        case PIVOT -> m_kg * Math.cos(Units.rotationsToRadians(measuredPosition));
+        case ELEVATOR -> m_kg;
+    };
     }
 
     public double getLastOutput() {
