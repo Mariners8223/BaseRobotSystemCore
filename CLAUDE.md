@@ -28,7 +28,7 @@ Read the one that fits before you start:
 - `docs/guides/tune-a-motor.md`
 - `docs/guides/start-a-new-season.md`
 - `docs/guides/first-robot-run.md`: a checklist for people
-- `docs/open-decisions.md`: known problems that the team still has to decide on
+- `docs/open-decisions.md`: known behavior that the team accepted, and what is still open
 
 ## Layout
 - `frc/robot/RobotContainer`: creates the subsystems and connects the buttons
