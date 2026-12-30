@@ -343,7 +343,6 @@ public abstract class MarinersController {
             if (controlMode == ControlMode.Follower || controlMode == ControlMode.Stopped) {
                 return;
             }
-            boolean useMagicMotion = useMagicMotion
             if(!controlMode.isPositionControl() && softLimits != null){
                 if(measurements.getPosition() >= softLimits[1] && setpoint.position > 0){
                     setpoint.position = 0;
@@ -868,6 +867,7 @@ public abstract class MarinersController {
 
     public void setMotionMagic(PIDFGains gains) {
         Objects.requireNonNull(gains, "Gains cannot be null");
+        motionMagicEnabled = true;
         setMotionMagicMotor(gains);
     }
 

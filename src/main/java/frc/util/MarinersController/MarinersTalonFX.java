@@ -206,6 +206,7 @@ public class MarinersTalonFX extends MarinersController {
 
         checkStatus("gains", motor.getConfigurator().apply(gains));
         checkStatus("ramp limits", motor.getConfigurator().apply(ramp));
+        setMotionMagic(pidfgains);
     }
 
     private void checkStatus(String what, StatusCode status) {
