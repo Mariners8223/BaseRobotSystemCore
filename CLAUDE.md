@@ -13,11 +13,27 @@ We use WPILib **Commands V2**. Do not use Commands V3, and do not migrate code t
 ## Build commands (Windows; use the WPILib 2027 JDK, Java 25)
 - Compile: `.\gradlew compileJava`
 - Build and run tests: `.\gradlew build`
+- Run the tests: `.\gradlew test`. One class: `.\gradlew test --tests "*DriveBaseTest"`
 - Simulate: `.\gradlew simulateJava`
 - Deploy: `.\gradlew deploy` puts code on a real robot. Only run it when asked.
 
+## Before you say it works
+Run `.\gradlew build` and read the result. New behavior needs a test, and a bug fix needs a test that failed before
+the fix. Tests extend `frc.SimTest`, which simulates the robot and only moves time in `step(seconds)`.
+Simulation can't check wiring, inversion or real gains, so say what still has to be tried on the robot.
+
+## Guides
+Read the one that fits before you start:
+- `docs/guides/add-a-subsystem.md`
+- `docs/guides/tune-a-motor.md`
+- `docs/guides/start-a-new-season.md`
+- `docs/guides/first-robot-run.md`: a checklist for people
+- `docs/open-decisions.md`: known problems that the team still has to decide on
+
 ## Layout
+- `frc/robot/RobotContainer`: creates the subsystems and connects the buttons
 - `frc/robot/subsystems`, `frc/robot/commands`: robot code
+- `frc/robot/subsystems/ExampleFlywheel`: the example to copy for a new mechanism. Not connected to the robot
 - `frc/util`: reusable code
 - `frc/util/MarinersController`: our motor library. Use it instead of using TalonFX or Spark
   objects directly in subsystems.
@@ -26,10 +42,11 @@ We use WPILib **Commands V2**. Do not use Commands V3, and do not migrate code t
 
 ## Conventions
 - Hardware goes behind an IO class with real, sim and replay versions. Copy the pattern in
-  `SwerveModule` / `SwerveModuleIO`.
+  `ExampleFlywheel`.
 - Log inputs with AdvantageKit: `@AutoLog` and `Logger.processInputs`.
 - Motor position is in rotations and velocity in rotations per SECOND, after the gear ratio.
   Convert RPM first. Drive motors use meters and meters per second.
+- Every command that moves something has to stop it when it ends. Motors keep their last reference.
 - CAN devices use `CanConfig.DEFAULT_PORT` unless given another port.
 
 ## Easy to get wrong
@@ -37,3 +54,6 @@ We use WPILib **Commands V2**. Do not use Commands V3, and do not migrate code t
   check the API before copying one.
 - Since 2027, field (0,0) is the center and +X points at the blue wall. Convert old positions
   with `FieldConstants.fromBlueCorner`.
+- The driver's direction depends on the alliance. Call `Robot.isBlueAlliance()` every time and don't save the
+  result, because it can change after startup.
+- For field-relative code use `DriveBase.getHeading()`. `getRotation2d()` is the raw gyro.
