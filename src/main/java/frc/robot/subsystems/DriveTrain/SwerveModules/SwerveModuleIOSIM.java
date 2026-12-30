@@ -109,7 +109,7 @@ public class SwerveModuleIOSIM extends SwerveModuleIO {
 
     @Override
     void endDriveCalibration() {
-        driveMotor.stopPIDTuning(); // FIX: was startPIDTuning() (copy-paste), so "stop" never stopped
+        driveMotor.stopPIDTuning();
     }
 
     @Override
@@ -119,7 +119,7 @@ public class SwerveModuleIOSIM extends SwerveModuleIO {
 
     @Override
     void endSteerCalibration() {
-        steerMotor.stopPIDTuning(); // FIX: was startPIDTuning() (copy-paste), so "stop" never stopped
+        steerMotor.stopPIDTuning();
     }
 
 

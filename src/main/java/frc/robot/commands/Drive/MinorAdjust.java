@@ -55,9 +55,7 @@ public class MinorAdjust extends Command {
   // Called every time the scheduler runs while the command is scheduled.
   @Override
   public void execute() {
-    //fix: CHANGE: getRotation2d() (raw gyro) -> getHeading() (field heading). REASON: same as DriveCommand.
-    //fix: PREVIOUS VERSION (before the fix):
-    //    Rotation2d gyroAngle = driveBase.getRotation2d();
+    // uses the field heading. The raw gyro is never reset, so it has an unknown offset from the field
     Rotation2d gyroAngle = driveBase.getHeading();
     if(Robot.isBlueAlliance) gyroAngle = gyroAngle.plus(Rotation2d.PI); // since 2027 +X points at the blue wall
 

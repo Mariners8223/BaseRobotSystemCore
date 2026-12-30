@@ -64,10 +64,7 @@ public class AimDriving extends Command {
 
         ChassisVelocities fieldRelativeSpeeds = new ChassisVelocities(leftX, leftY, thetaController.calculate(driveBase.getPose().getRotation().getRadians()));
 
-        //fix: CHANGE: getRotation2d() -> getHeading().
-        // REASON: DriveBase.reset() no longer resets the gyro, so the raw gyro is no longer the field heading. getHeading() is.
-        //fix: PREVIOUS VERSION (before the fix):
-        //    Rotation2d gyroAngle = driveBase.getRotation2d();
+        // uses the field heading. The raw gyro is never reset, so it has an unknown offset from the field
         Rotation2d gyroAngle = driveBase.getHeading();
         if(Robot.isBlueAlliance) gyroAngle = gyroAngle.plus(Rotation2d.PI); // since 2027 +X points at the blue wall
 

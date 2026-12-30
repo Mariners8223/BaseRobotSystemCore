@@ -74,11 +74,7 @@ public class DriveCommand extends Command {
 
         ChassisVelocities fieldRelativeSpeeds = new ChassisVelocities(leftX, leftY, rightX);
 
-        //fix: CHANGE: getRotation2d() (raw gyro) -> getHeading() (pose-estimator field heading).
-        // REASON: the raw gyro is no longer reset to the field, and the estimator heading is the one vision can
-        // correct. Field-relative driving now heals after a bad heading instead of staying skewed all match.
-        //fix: PREVIOUS VERSION (before the fix):
-        //    Rotation2d gyroAngle = driveBase.getRotation2d();
+        // uses the field heading. The raw gyro is never reset, so it has an unknown offset from the field
         Rotation2d gyroAngle = driveBase.getHeading();
 
         if(Robot.isBlueAlliance) gyroAngle = gyroAngle.plus(Rotation2d.PI); // since 2027 +X points at the blue wall

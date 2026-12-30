@@ -43,13 +43,8 @@ public class Robot extends LoggedRobot {
     public Robot() {
         Logger.recordMetadata("ProjectName", "MyProject");
 
-        //fix: CHANGE: three cases instead of two (real / sim / replay).
-        // REASON: before, anything that wasn't the real robot went into log REPLAY and asked for a log file, so a
-        // normal simulation could not run. Now replay only happens when Constants.ROBOT_TYPE == REPLAY.
+        // the real robot writes a log file, simulation only publishes, and replay runs an existing log file again
         if (isReal()) {
-            //fix: PREVIOUS VERSION (before the fix):
-            //    Logger.addDataReceiver(new WPILOGWriter()); 
-            //    Logger.addDataReceiver(new NT4Publisher()); 
             Logger.setVendorLogDirectory("/home/systemcore/logs/");
             Logger.addDataReceiver(new WPILOGWriter());
             Logger.addDataReceiver(new NT4Publisher());

@@ -27,7 +27,7 @@ import org.littletonrobotics.junction.Logger;
 import org.wpilib.math.estimator.SwerveDrivePoseEstimator;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
-import org.wpilib.math.geometry.Translation2d; //fix: CHANGE: new import, used by updateOdometryTrust()
+import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.driverstation.Alliance;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.SubsystemBase;
@@ -96,8 +96,8 @@ public class DriveBase extends SubsystemBase {
     private boolean wasPoseReset = false;
 
     /**
-     * //fix: CHANGE: new (Orbit 1690 idea). The last time (robot timestamp in seconds) a collision or a wheel slip was detected.
-     * REASON: Vision uses this to trust the camera more for a short time after the wheels "lied" (see updateOdometryTrust()).
+     * The last time (robot timestamp in seconds) a collision or a wheel slip was detected (Orbit 1690 idea).
+     * Vision uses this to trust the camera more for a short time after the wheels "lied" (see updateOdometryTrust()).
      */
     private double lastOdometryUntrustedTime = Double.NEGATIVE_INFINITY;
 
@@ -145,17 +145,6 @@ public class DriveBase extends SubsystemBase {
         return new InstantCommand(() -> {
             Pose2d currentPose = new Pose2d(this.getPose().getTranslation(), getDirectionAwayFromDriver());
 
-            //fix: CHANGE: reuses reset(), which no longer writes to the Pigeon (see reset() below).
-            // REASON: same fix as reset(). The heading offset lives in the pose estimator, so field-relative driving
-            // (which now uses getHeading()) and vision stay in sync.
-            //fix: PREVIOUS VERSION (before the fix):
-            //    SwerveModulePosition[] positions = new SwerveModulePosition[4];
-            //    for (int i = 0; i < 4; i++) positions[i] = modules[i].modulePeriodic();
-            //
-            //    gyro.reset(currentPose.getRotation());
-            //
-            //    poseEstimator.resetPosition(currentPose.getRotation(), positions, currentPose);
-            //fix: END PREVIOUS VERSION
             reset(currentPose);
 
         }).withName("Reset Only Direction").ignoringDisable(true);
@@ -178,33 +167,17 @@ public class DriveBase extends SubsystemBase {
      * @param newPose the new pose the robot should be in
      */
     public void reset(Pose2d newPose) {
-        //fix: CHANGE: the gyro is no longer reset. resetPosition() gets the CURRENT gyro reading, so the estimator stores
-        // the offset in software (the same idea as 6328's gyroOffset).
-        // REASON: vision used to call this method, and gyro.reset() overwrote the Pigeon with vision's heading. One
-        // bad frame left the heading (and field-relative driving) wrong for the rest of the match. Also,
-        // Pigeon setYaw() is a CAN call whose new value shows up a loop later, so the very next update()
-        // read the old yaw and the heading glitched.
-        //
-        //fix: CHANGE: uses the module positions from this loop's periodic() instead of calling modulePeriodic() again.
-        // REASON: calling modulePeriodic() here ran Logger.processInputs a second time in the same loop, which
-        // breaks AdvantageKit replay. Calling Logger.processInputs(getName(), inputs) here had the same problem,
-        // so it was removed too.
-        //fix: PREVIOUS VERSION (before the fix):
-        //    SwerveModulePosition[] positions = new SwerveModulePosition[4];
-        //    for (int i = 0; i < 4; i++) positions[i] = modules[i].modulePeriodic();
+        // never reset the gyro itself: the pose estimator keeps the offset between the gyro and the field, so vision can still
+        // correct a wrong heading. Pigeon setYaw() also only shows up a loop later, which makes the heading jump.
+        // use the positions that periodic() already read. Reading the modules again would call Logger.processInputs twice in one
+        // loop, which breaks log replay.
         SwerveModulePosition[] currentPositions = new SwerveModulePosition[4];
         for (int i = 0; i < 4; i++) currentPositions[i] = positions[i].copy();
 
-        //fix: PREVIOUS VERSION (before the fix):
-        //    poseEstimator.resetPosition(newPose.getRotation(), positions, newPose);
         poseEstimator.resetPosition(gyro.getRotation2d(), currentPositions, newPose);
 
-        //fix: PREVIOUS VERSION (before the fix):
-        //    gyro.reset(newPose.getRotation());
         currentPose = newPose;
         wasPoseReset = true;
-        //fix: PREVIOUS VERSION (before the fix):
-        //    Logger.processInputs(getName(), inputs);
     }
 
     /**
@@ -227,7 +200,7 @@ public class DriveBase extends SubsystemBase {
 
     /**
      * returns the RAW rotation reported by the gyro.
-     * //fix: CHANGE: doc only. Since the gyro is no longer reset by reset(), this raw value has an unknown offset from the
+     * The gyro is never reset, so this has an unknown offset from the
      * field. For anything field-relative use {@link #getHeading()}.
      *
      * @return Rotation2d reported by the gyro (raw, not field-relative)
@@ -237,9 +210,8 @@ public class DriveBase extends SubsystemBase {
     }
 
     /**
-     * //fix: CHANGE: new. The robot's FIELD heading from the pose estimator (gyro + software offset + multi-tag vision).
-     * REASON: field-relative driving used to read the raw gyro. Now it uses the same heading that vision
-     * corrects, so a wrong heading heals instead of staying wrong.
+     * The robot's FIELD heading from the pose estimator (gyro + software offset + multi-tag vision).
+     * Use this for anything field-relative: vision corrects it, so a wrong heading heals by itself.
      *
      * @return the field-relative heading of the robot (CCW positive, 0 = facing the blue alliance wall)
      */
@@ -249,18 +221,15 @@ public class DriveBase extends SubsystemBase {
 
     /**
      * returns the current angle of the robot
-     * //fix: CHANGE: now uses the field heading instead of the raw gyro yaw (the raw gyro no longer matches the field).
      *
      * @return the angle of the robot (left is positive) IN DEGREES
      */
     public double getAngle() {
-        //fix: PREVIOUS VERSION (before the fix):
-        //    return -gyro.getYaw();
         return getHeading().getDegrees();
     }
 
     /**
-     * //fix: CHANGE: new, used by Vision to throw out frames while spinning fast.
+     * Vision uses this to throw out frames while spinning fast.
      *
      * @return the yaw rate in degrees per second (right is positive)
      */
@@ -269,7 +238,7 @@ public class DriveBase extends SubsystemBase {
     }
 
     /**
-     * //fix: CHANGE: new, used by Vision to throw out frames while the robot is tilted (driving over the bump).
+     * Vision uses this to throw out frames while the robot is tilted.
      * Check "Vision/Tilt deg" in the log reads about 0 on a flat floor. If the Pigeon is mounted tilted,
      * set its MountPose config, otherwise every vision frame would be rejected as "Robot Tilted".
      *
@@ -280,7 +249,7 @@ public class DriveBase extends SubsystemBase {
     }
 
     /**
-     * //fix: CHANGE: new, used by Vision. Seconds since the last detected collision or wheel slip
+     * Seconds since the last detected collision or wheel slip
      * (a very big number if there was none yet).
      *
      * @return seconds since the odometry was last known to be unreliable
@@ -290,8 +259,8 @@ public class DriveBase extends SubsystemBase {
     }
 
     /**
-     * //fix: CHANGE: new (Orbit 1690 idea). Detects moments when the wheel odometry is probably wrong.
-     * REASON: a hit from another robot moves us without the wheels turning, and a slipping wheel counts distance that
+     * Detects moments when the wheel odometry is probably wrong (Orbit 1690 idea).
+     * A hit from another robot moves us without the wheels turning, and a slipping wheel counts distance that
      * was never driven. Both make the pose wrong, and with normal std devs vision fixes it slowly. Nothing is reset
      * here, it only records the time, and Vision then trusts the camera more for a short time.
      * <p>
@@ -365,9 +334,6 @@ public class DriveBase extends SubsystemBase {
     public ChassisVelocities getAbsoluteChassisSpeeds() {
         ChassisVelocities speeds = getChassisSpeeds();
 
-        //fix: CHANGE: getRotation2d() -> getHeading(). REASON: field-relative needs the field heading, not the raw gyro.
-        //fix: PREVIOUS VERSION (before the fix):
-        //    return ChassisSpeeds.fromRobotRelativeSpeeds(speeds, getRotation2d());
         return speeds.toFieldRelative(getHeading());
     }
 
@@ -526,13 +492,9 @@ public class DriveBase extends SubsystemBase {
     @Override
     public void periodic() {
         for (int i = 0; i < 4; i++) {
-            //fix: CHANGE: modulePeriodic() (which reads the sensors) now runs BEFORE getCurrentState().
-            // REASON: the order was reversed. Any IO that creates a new state object in updateInputs (sim/replay)
-            // gave a module state one loop (20 ms) old. Reading after the update is always correct.
+            // modulePeriodic() reads the sensors, so it has to run before getCurrentState()
             positions[i] = modules[i].modulePeriodic();
             inputs.currentStates[i] = modules[i].getCurrentState();
-            //fix: PREVIOUS VERSION (before the fix):
-            //    positions[i] = modules[i].modulePeriodic();
 
             moduleDeltas[i] = new SwerveModulePosition(
                     positions[i].distance - previousPositions[i].distance,
@@ -552,7 +514,7 @@ public class DriveBase extends SubsystemBase {
         currentPose = poseEstimator.getEstimatedPosition();
         Robot.setRobotPoseOnField(currentPose);
 
-        //fix: CHANGE: new. Check for a collision / wheel slip every loop (after the gyro and the wheels were read).
+        // after the gyro and the wheels were read
         updateOdometryTrust();
 
         Logger.recordOutput("DriveBase/estimatedPose", currentPose);

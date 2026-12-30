@@ -64,9 +64,8 @@ public class DriveBaseConstants {
 
     public static final int PIGEON_ID = 2;
 
-    //fix: CHANGE: new (Orbit 1690 idea). Detecting moments when the wheels (odometry) can't be trusted.
-    // REASON: after a hit or a wheel slip the odometry is wrong, and with normal std devs vision fixes it only slowly
-    // (seconds). When one of these is detected, Vision trusts the camera more for a short time (see VisionConstants).
+    // Detecting moments when the wheels (odometry) can't be trusted (Orbit 1690 idea).
+    // After a hit or a wheel slip, Vision trusts the camera more for a short time (see VisionConstants).
     public static final class OdometryTrust {
         /**
          * a horizontal acceleration above this (in g) counts as a collision. Orbit uses 2 g.

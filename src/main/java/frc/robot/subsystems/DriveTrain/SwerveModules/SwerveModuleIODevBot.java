@@ -118,9 +118,6 @@ public class SwerveModuleIODevBot extends SwerveModuleIO {
 
     @Override
     void endDriveCalibration() {
-        //fix: CHANGE: startPIDTuning() -> stopPIDTuning(). REASON: "stop calibration" was starting it again, so it never stopped.
-        //fix: PREVIOUS VERSION (before the fix):
-        //    driveMotor.startPIDTuning();
         driveMotor.stopPIDTuning();
     }
 
@@ -131,9 +128,6 @@ public class SwerveModuleIODevBot extends SwerveModuleIO {
 
     @Override
     void endSteerCalibration() {
-        //fix: CHANGE: startPIDTuning() -> stopPIDTuning(). REASON: "stop calibration" was starting it again, so it never stopped.
-        //fix: PREVIOUS VERSION (before the fix):
-        //    steerMotor.startPIDTuning();
         steerMotor.stopPIDTuning();
     }
 
