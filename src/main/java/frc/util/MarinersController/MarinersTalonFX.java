@@ -214,11 +214,12 @@ public class MarinersTalonFX extends MarinersController {
         // part of config, so that applying the whole config later doesn't erase the gains
         Slot0Configs slot0 = config.Slot0;
 
-        slot0.kP = gains.getP() / measurements.getGearRatio() / 12;
+        // no / 12 like on a Spark: the position and velocity requests of Phoenix are in volts, not duty cycle
+        slot0.kP = gains.getP() / measurements.getGearRatio();
 
-        slot0.kI = gains.getI() / measurements.getGearRatio() / 12;
+        slot0.kI = gains.getI() / measurements.getGearRatio();
 
-        slot0.kD = gains.getD() / measurements.getGearRatio() / 12;
+        slot0.kD = gains.getD() / measurements.getGearRatio();
 
         StatusCode error = motor.getConfigurator().apply(slot0);
         reportError("Error setting PIDF gains", error);

@@ -15,9 +15,6 @@ Everything is after the gear ratio, so it describes the mechanism and not the mo
 
 `MarinersSimMotor` is the exception: its kV and kA are per **radian**, so divide by 2π.
 
-⚠️ TalonFX with `ControllerLocation.MOTOR`: the library currently divides kP, kI and kD by 12 as well. See
-[open decisions](../open-decisions.md) before tuning one.
-
 ## Steps
 1. **Feedforward first.** Run SysId in both directions, quasistatic and dynamic, and open the log in the SysId
    tool. `ExampleFlywheel` shows how to add SysId to a subsystem. Put kS, kV and kA in `FFGains`. Arms and
