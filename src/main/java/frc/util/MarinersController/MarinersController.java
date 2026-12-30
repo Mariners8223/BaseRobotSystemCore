@@ -321,8 +321,6 @@ public abstract class MarinersController {
                 setPIDFMotor(newGains);
                 currentGains = newGains;
             }
-        }
-
         double output;
         ControlMode controlMode;
 
@@ -418,7 +416,7 @@ public abstract class MarinersController {
         } finally {
             setpointLock.unlock();
         }
-
+    }
 
     }
 

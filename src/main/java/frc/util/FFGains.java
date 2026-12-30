@@ -45,8 +45,8 @@ public class FFGains {
         return this._GravityType;
     }
 
-    public static FFController fromController(FFController controller) {
-      return new FFController(controller.getKS(), controller.getKV(), controller.getKA(), controller.getKG(), controller.getGravityType());
+    public static FFGains fromController(FFController controller) {
+      return new FFGains(controller.getKS(), controller.getKV(), controller.getKA(), controller.getKG(), controller.getGravityType());
     }
 
     public FFController createFFController() {
