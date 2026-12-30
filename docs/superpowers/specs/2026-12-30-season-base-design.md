@@ -1,6 +1,12 @@
 # Season base: ready to fork, easy for agents
 
-Status: **waiting for approval**. No robot code has been changed.
+Status: **approved 2026-12-30**, with these changes from the team:
+- The 3000 motor test is removed.
+- `//fix:` comments are removed. If one describes something that still needs fixing, it gets fixed.
+- PathPlanner and PhotonLib code is ignored, because they aren't released yet. There is no guide for them, and
+  `frc/pathplanner` and `VisionIOPhoton` are left as they are.
+- The whole plan runs without stopping. Clear bugs from the review are fixed. Choices about how the robot should
+  behave are listed for the team instead.
 
 ## Why
 We fork this repo when the 2027 season starts. On that day it should already drive, and both students and
@@ -9,7 +15,7 @@ agents should be able to add a mechanism quickly without breaking what works.
 **Done means:**
 1. In simulation, the robot drives with a DualSense controller for both alliances.
 2. `.\gradlew build` runs tests that fail when driving, motor control or vision filtering breaks.
-3. The review findings you picked are fixed.
+3. The confirmed bugs from the review are fixed.
 4. A fresh agent can add a subsystem that follows our conventions, using only this repo.
 
 Simulation can't prove that the real robot works. The last piece is a checklist for you to run on it.
@@ -47,7 +53,7 @@ Everything goes on a new branch, `season-base-prep`, made from `Systemcore`, in 
 2. Create `DriveBase` in `RobotContainer`, with `DriveCommand` as its default command.
    Left stick moves, right stick turns, R2 slows down (as `DriveCommand` already does), and Options resets the
    direction.
-3. Remove the L1 and triangle motor test buttons. The test code itself stays until part C.
+3. Remove the 3000 motor test: its buttons and `testCommand`. The rest of the test code becomes the example in part C.
 4. Add tests, using WPILib's simulated clock so they are fast and give the same result every time:
 
 | Test | Catches |
@@ -65,7 +71,7 @@ The tests work because of our **IO pattern**: `SwerveModule` only knows `SwerveM
 ### B. Review and fixes
 1. Three read-only agents review driving, vision, and the motor library.
 2. Every finding is checked against the code before you see it.
-3. **You pick what gets fixed.** Each behavior fix gets a test when simulation can show the bug.
+3. Clear bugs are fixed, with a test when simulation can show the bug. Behavior choices are listed for the team.
 
 ### C. Agent setup
 1. **Clean comments:** delete the old code in `//fix:` comments (Git keeps it) and keep the useful reasons as
@@ -76,7 +82,6 @@ The tests work because of our **IO pattern**: `SwerveModule` only knows `SwerveM
    - add a subsystem
    - tune a motor
    - start a new season (field size, AprilTag layout, robot constants)
-   - turn on PathPlanner and PhotonLib once they are released
    - first run on the real robot (the checklist)
 4. **`CLAUDE.md`:** link the guides and add the rule "run the tests before saying it works". It stays short
    and has nothing specific to one PC.
@@ -104,7 +109,7 @@ One agent (this session) writes all the code. Four small agents help: three revi
 - **WPILib, AdvantageKit, Phoenix and REVLib are betas.** Updates can break the build. The tests will help show
   what changed.
 
-## Calls I made, please check
+## Calls made
 1. Motor control is part of this work, because swerve can't drive without the brace fix.
 2. The L1 and triangle test buttons are removed.
 3. Options is the button that resets the direction.
