@@ -9,7 +9,6 @@ import org.wpilib.math.kinematics.*;
 import org.wpilib.math.numbers.N1;
 import org.wpilib.math.numbers.N3;
 import org.wpilib.units.measure.Voltage;
-import org.wpilib.driverstation.MatchState;
 import org.wpilib.framework.RobotBase;
 import org.wpilib.system.Timer;
 import org.wpilib.telemetry.Telemetry;
@@ -20,7 +19,6 @@ import frc.util.FastGyros.GyroIO;
 import frc.util.FastGyros.PigeonIO;
 import frc.util.FastGyros.SimGyroIO;
 
-import org.littletonrobotics.junction.AutoLog;
 import org.littletonrobotics.junction.LoggedRobot;
 import org.littletonrobotics.junction.Logger;
 
@@ -28,7 +26,6 @@ import org.wpilib.math.estimator.SwerveDrivePoseEstimator;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation2d;
-import org.wpilib.driverstation.Alliance;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.SubsystemBase;
 import frc.robot.Constants;
@@ -69,9 +66,10 @@ public class DriveBase extends SubsystemBase {
     private final GyroIO gyro;
 
     /**
-     * the inputs of the drive base (all the motor voltages, angles, speeds, etc.) to be logged
+     * the current states of the modules (SwerveModule logs them as inputs)
      */
-    private final DriveBaseInputsAutoLogged inputs = new DriveBaseInputsAutoLogged();
+    private final SwerveModuleVelocity[] currentStates =
+            new SwerveModuleVelocity[]{new SwerveModuleVelocity(), new SwerveModuleVelocity(), new SwerveModuleVelocity(), new SwerveModuleVelocity()};
 
     /**
      * the max speed the wheels can spin (drive motor at max speed)
@@ -91,28 +89,19 @@ public class DriveBase extends SubsystemBase {
     private Pose2d currentPose = new Pose2d();
 
     /**
-     * if the pose was reset since the robot started. Until then, the robot is assumed to be facing away from its driver
+     * if the pose was reset or corrected by vision since the robot started.
+     * Until then, the robot is assumed to be facing away from its driver
      */
-    private boolean wasPoseReset = false;
+    private boolean isPoseKnown = false;
+
+    /** the alliance that the heading was guessed for. An unknown alliance counts as red, the same as in the drive commands */
+    private boolean isHeadingForBlue = false;
 
     /**
      * The last time (robot timestamp in seconds) a collision or a wheel slip was detected (Orbit 1690 idea).
      * Vision uses this to trust the camera more for a short time after the wheels "lied" (see updateOdometryTrust()).
      */
     private double lastOdometryUntrustedTime = Double.NEGATIVE_INFINITY;
-
-    @AutoLog
-    public static class DriveBaseInputs {
-        protected double XspeedInput = 0; //the X speed input
-        protected double YspeedInput = 0; //the Y speed input
-
-        protected double rotationSpeedInput = 0;
-
-        protected SwerveModuleVelocity[] currentStates =
-                new SwerveModuleVelocity[]{new SwerveModuleVelocity(), new SwerveModuleVelocity(), new SwerveModuleVelocity(), new SwerveModuleVelocity()}; //the current states of the modules
-
-        protected String activeCommand; //the active command of the robot
-    }
 
     /**
      * Creates a new DriveBase.
@@ -143,16 +132,17 @@ public class DriveBase extends SubsystemBase {
      */
     public Command resetOnlyDirection() {
         return new InstantCommand(() -> {
-            Pose2d currentPose = new Pose2d(this.getPose().getTranslation(), getDirectionAwayFromDriver());
+            setPose(new Pose2d(getPose().getTranslation(), getDirectionAwayFromDriver()));
 
-            reset(currentPose);
-
+            // this direction depends on the alliance, so it has to turn around if the alliance changes
+            isHeadingForBlue = Robot.isBlueAlliance();
+            isPoseKnown = false;
         }).withName("Reset Only Direction").ignoringDisable(true);
     }
 
     /** the direction the driver looks at (an unknown alliance counts as red, the same as in the drive commands) */
     private static Rotation2d getDirectionAwayFromDriver() {
-        return MatchState.getAlliance().orElse(Alliance.RED) == Alliance.BLUE ? Rotation2d.PI : Rotation2d.ZERO;
+        return Robot.isBlueAlliance() ? Rotation2d.PI : Rotation2d.ZERO;
     }
 
     public void setModulesBrakeMode(boolean isBrake) {
@@ -167,6 +157,11 @@ public class DriveBase extends SubsystemBase {
      * @param newPose the new pose the robot should be in
      */
     public void reset(Pose2d newPose) {
+        setPose(newPose);
+        isPoseKnown = true;
+    }
+
+    private void setPose(Pose2d newPose) {
         // never reset the gyro itself: the pose estimator keeps the offset between the gyro and the field, so vision can still
         // correct a wrong heading. Pigeon setYaw() also only shows up a loop later, which makes the heading jump.
         // use the positions that periodic() already read. Reading the modules again would call Logger.processInputs twice in one
@@ -177,7 +172,6 @@ public class DriveBase extends SubsystemBase {
         poseEstimator.resetPosition(gyro.getRotation2d(), currentPositions, newPose);
 
         currentPose = newPose;
-        wasPoseReset = true;
     }
 
     /**
@@ -285,7 +279,7 @@ public class DriveBase extends SubsystemBase {
         Translation2d[] drivingVelocities = new Translation2d[4];
         Translation2d average = new Translation2d();
         for (int i = 0; i < 4; i++) {
-            SwerveModuleVelocity state = inputs.currentStates[i];
+            SwerveModuleVelocity state = currentStates[i];
             Translation2d wheelVelocity = new Translation2d(state.velocity, state.angle);
 
             // the velocity this wheel gets only from the robot turning (omega x r)
@@ -323,7 +317,7 @@ public class DriveBase extends SubsystemBase {
      * @return the current chassis speeds
      */
     public ChassisVelocities getChassisSpeeds() {
-        return driveTrainKinematics.toChassisVelocities(inputs.currentStates);
+        return driveTrainKinematics.toChassisVelocities(currentStates);
     }
 
     /**
@@ -372,6 +366,7 @@ public class DriveBase extends SubsystemBase {
      */
     public void addVisionMeasurement(Pose2d visionPose, double timeStamp) {
         poseEstimator.addVisionMeasurement(visionPose, timeStamp);
+        isPoseKnown = true;
     }
 
     /**
@@ -383,6 +378,7 @@ public class DriveBase extends SubsystemBase {
      */
     public void addVisionMeasurement(Pose2d visionPose, double timeStamp, Matrix<N3, N1> stdDevs) {
         poseEstimator.addVisionMeasurement(visionPose, timeStamp, stdDevs);
+        if (Double.isFinite(stdDevs.get(2, 0))) isPoseKnown = true; // an infinite std dev doesn't correct the heading
     }
 
     /** calculates the state every module needs to be in for the robot to drive at the given speeds */
@@ -404,10 +400,7 @@ public class DriveBase extends SubsystemBase {
             targetStates[i] = modules[i].run(targetStates[i]);
         }
 
-        inputs.XspeedInput = chassisSpeeds.vx;
-        inputs.YspeedInput = chassisSpeeds.vy;
-        inputs.rotationSpeedInput = chassisSpeeds.omega;
-        Logger.processInputs(getName(), inputs);
+        Logger.recordOutput("DriveBase/Requested Velocities", chassisSpeeds);
     }
 
     /**
@@ -423,10 +416,7 @@ public class DriveBase extends SubsystemBase {
             targetStates[i] = modules[i].run(targetStates[i], moduleAccelerations[i]);
         }
 
-        inputs.XspeedInput = chassisSpeeds.vx;
-        inputs.YspeedInput = chassisSpeeds.vy;
-        inputs.rotationSpeedInput = chassisSpeeds.omega;
-        Logger.processInputs(getName(), inputs);
+        Logger.recordOutput("DriveBase/Requested Velocities", chassisSpeeds);
     }
 
     /**
@@ -494,7 +484,7 @@ public class DriveBase extends SubsystemBase {
         for (int i = 0; i < 4; i++) {
             // modulePeriodic() reads the sensors, so it has to run before getCurrentState()
             positions[i] = modules[i].modulePeriodic();
-            inputs.currentStates[i] = modules[i].getCurrentState();
+            currentStates[i] = modules[i].getCurrentState();
 
             moduleDeltas[i] = new SwerveModulePosition(
                     positions[i].distance - previousPositions[i].distance,
@@ -506,9 +496,11 @@ public class DriveBase extends SubsystemBase {
 
         gyro.update();
         Telemetry.log("Gyro", gyro);
-        // before a real pose is known, assume the robot faces away from its driver, so field relative driving isn't reversed
-        if (!wasPoseReset && MatchState.getAlliance().isPresent())
-            reset(new Pose2d(currentPose.getTranslation(), getDirectionAwayFromDriver()));
+        // the driver station often finds out the alliance (or changes it) after the robot started
+        if (!isPoseKnown && Robot.isBlueAlliance() != isHeadingForBlue) {
+            isHeadingForBlue = !isHeadingForBlue;
+            setPose(new Pose2d(currentPose.getTranslation(), currentPose.getRotation().plus(Rotation2d.PI)));
+        }
 
         poseEstimator.update(gyro.getRotation2d(), positions);
         currentPose = poseEstimator.getEstimatedPosition();
@@ -521,7 +513,8 @@ public class DriveBase extends SubsystemBase {
         Logger.recordOutput("DriveBase/ChassisVelocities", getChassisSpeeds());
         Logger.recordOutput("DriveBase/targetStates", targetStates);
 
-        inputs.activeCommand = this.getCurrentCommand() != null ? this.getCurrentCommand().getName() : "None";
-        Logger.processInputs(getName(), inputs);
+        Logger.recordOutput("DriveBase/CurrentStates", currentStates);
+        Logger.recordOutput("DriveBase/Active Command",
+                this.getCurrentCommand() != null ? this.getCurrentCommand().getName() : "None");
     }
 }

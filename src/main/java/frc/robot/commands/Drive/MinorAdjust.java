@@ -57,7 +57,7 @@ public class MinorAdjust extends Command {
   public void execute() {
     // uses the field heading. The raw gyro is never reset, so it has an unknown offset from the field
     Rotation2d gyroAngle = driveBase.getHeading();
-    if(Robot.isBlueAlliance) gyroAngle = gyroAngle.plus(Rotation2d.PI); // since 2027 +X points at the blue wall
+    if(Robot.isBlueAlliance()) gyroAngle = gyroAngle.plus(Rotation2d.PI); // since 2027 +X points at the blue wall
 
     ChassisVelocities fieldRelative = new ChassisVelocities(direction.getVX(), direction.getVY(), 0);
     ChassisVelocities robotRelative = fieldRelative.toRobotRelative(gyroAngle);

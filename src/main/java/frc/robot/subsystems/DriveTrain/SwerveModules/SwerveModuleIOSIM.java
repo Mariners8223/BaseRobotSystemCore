@@ -48,8 +48,6 @@ public class SwerveModuleIOSIM extends SwerveModuleIO {
 
         driveMotor.setPIDF(driveMotorPIDController);
 
-        driveMotor.setFeedForward(DRIVE_KV);
-
         steerMotor = new MarinersSimMotor(name.name() + " Steer Motor", steerMotorModel,
                 STEER_KV / (Math.PI * 2), STEER_KA / (Math.PI * 2), STEER_GEAR_RATIO, 1);
 

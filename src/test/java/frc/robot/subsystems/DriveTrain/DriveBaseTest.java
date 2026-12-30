@@ -11,6 +11,8 @@ import org.wpilib.hardware.hal.AllianceStationID;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.math.linalg.VecBuilder;
+import org.wpilib.system.Timer;
 
 class DriveBaseTest extends SimTest {
     private DriveBase driveBase;
@@ -85,8 +87,45 @@ class DriveBaseTest extends SimTest {
         assertEquals(0, driveBase.getHeading().getDegrees(), 0.1, "red looks at the blue wall, +X");
 
         setAlliance(AllianceStationID.BLUE_1);
-        DriveBase blue = new DriveBase();
         step(0.1);
-        assertEquals(180, Math.abs(blue.getHeading().getDegrees()), 0.1, "blue looks at the red wall, -X");
+        assertEquals(180, Math.abs(driveBase.getHeading().getDegrees()), 0.1, "blue looks at the red wall, -X");
+    }
+
+    @Test
+    void allianceChangeKeepsAKnownPose() {
+        step(0.1);
+        driveBase.reset(new Pose2d(1, 2, Rotation2d.fromDegrees(30)));
+
+        setAlliance(AllianceStationID.BLUE_1);
+        step(0.1);
+
+        assertEquals(30, driveBase.getHeading().getDegrees(), 0.1);
+    }
+
+    @Test
+    void resetDirectionFollowsALaterAllianceChange() {
+        setAlliance(AllianceStationID.UNKNOWN);
+        step(0.1);
+        CommandScheduler.getInstance().schedule(driveBase.resetOnlyDirection());
+        step(0.1);
+
+        setAlliance(AllianceStationID.BLUE_1);
+        step(0.1);
+
+        assertEquals(180, Math.abs(driveBase.getHeading().getDegrees()), 0.1);
+    }
+
+    @Test
+    void allianceChangeKeepsAHeadingFromVision() {
+        step(1);
+        driveBase.addVisionMeasurement(new Pose2d(1, 2, Rotation2d.fromDegrees(30)), Timer.getTimestamp() - 0.02,
+                VecBuilder.fill(0.001, 0.001, 0.001));
+        step(0.1);
+        double heading = driveBase.getHeading().getDegrees();
+
+        setAlliance(AllianceStationID.BLUE_1);
+        step(0.1);
+
+        assertEquals(heading, driveBase.getHeading().getDegrees(), 0.1);
     }
 }

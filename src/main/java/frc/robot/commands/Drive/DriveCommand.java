@@ -35,10 +35,6 @@ public class DriveCommand extends Command {
         driveBase.drive(new ChassisVelocities());
     }
 
-    public static double deadBand(double value) {
-        return Math.abs(value) > 0.1 ? value : 0;
-    }
-
     public static void slowSpeed(){
         MAX_FREE_WHEEL_SPEED = DevBotConstants.MAX_WHEEL_LINEAR_VELOCITY * 0.63;//3ms
 
@@ -63,10 +59,10 @@ public class DriveCommand extends Command {
             R2Axis = 0.5;
         }
 
-        //sets the value of the 3 vectors we need (accounting for drift)
-        double leftX = -deadBand(controller.getLeftY());
-        double leftY = -deadBand(controller.getLeftX());
-        double rightX = -deadBand(controller.getRightX());
+        //the controller class already ignores very small stick movements (its deadband is 0.1)
+        double leftX = -controller.getLeftY();
+        double leftY = -controller.getLeftX();
+        double rightX = -controller.getRightX();
 
         leftX *= R2Axis * MAX_FREE_WHEEL_SPEED;
         leftY *= R2Axis * MAX_FREE_WHEEL_SPEED;
@@ -77,11 +73,17 @@ public class DriveCommand extends Command {
         // uses the field heading. The raw gyro is never reset, so it has an unknown offset from the field
         Rotation2d gyroAngle = driveBase.getHeading();
 
-        if(Robot.isBlueAlliance) gyroAngle = gyroAngle.plus(Rotation2d.PI); // since 2027 +X points at the blue wall
+        if(Robot.isBlueAlliance()) gyroAngle = gyroAngle.plus(Rotation2d.PI); // since 2027 +X points at the blue wall
 
         ChassisVelocities robotRelativeSpeeds = fieldRelativeSpeeds.toRobotRelative(gyroAngle);
 
         //drives the robot with the values
         driveBase.drive(robotRelativeSpeeds);
+    }
+
+    // the motors keep their last speed, so without this the robot keeps driving when another command takes over
+    @Override
+    public void end(boolean interrupted) {
+        driveBase.drive(new ChassisVelocities());
     }
 }

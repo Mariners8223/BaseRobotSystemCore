@@ -21,8 +21,8 @@
             "/AdvantageKit/RealOutputs/DriveBase/targetStates/1",
             "/AdvantageKit/RealOutputs/DriveBase/targetStates/2",
             "/AdvantageKit/RealOutputs/DriveBase/targetStates/3",
-            "/AdvantageKit/DriveBase/CurrentStates/0",
-            "/AdvantageKit/DriveBase/CurrentStates/0/angle",
+            "/AdvantageKit/RealOutputs/DriveBase/CurrentStates/0",
+            "/AdvantageKit/RealOutputs/DriveBase/CurrentStates/0/angle",
             "/AdvantageKit/SwerveModule/Back_Left/CurrentState",
             "/AdvantageKit/SwerveModule/Back_Right/CurrentState",
             "/AdvantageKit/RealOutputs/DriveBase/targetStates/0/angle",
@@ -147,7 +147,7 @@
                   },
                   {
                     "type": "states",
-                    "logKey": "NT:/AdvantageKit/DriveBase/CurrentStates",
+                    "logKey": "NT:/AdvantageKit/RealOutputs/DriveBase/CurrentStates",
                     "logType": "SwerveModuleState[]",
                     "visible": true,
                     "options": {

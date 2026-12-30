@@ -43,10 +43,6 @@ public class AimDriving extends Command {
         thetaController.reset();
     }
 
-    public static double deadBand(double value) {
-        return Math.abs(value) > 0.1 ? value : 0;
-    }
-
     @Override
     public void execute() {
         thetaController.setSetpoint(angleSupplier.getAsDouble());
@@ -55,9 +51,9 @@ public class AimDriving extends Command {
 
         if(R2Axis <= 0.1) R2Axis = 0.1;
 
-        //sets the value of the 3 vectors we need (accounting for drift)
-        double leftX = -deadBand(controller.getLeftY());
-        double leftY = -deadBand(controller.getLeftX());
+        //the controller class already ignores very small stick movements (its deadband is 0.1)
+        double leftX = -controller.getLeftY();
+        double leftY = -controller.getLeftX();
 
         leftX *= R2Axis * MAX_FREE_WHEEL_SPEED;
         leftY *= R2Axis * MAX_FREE_WHEEL_SPEED;
@@ -66,7 +62,7 @@ public class AimDriving extends Command {
 
         // uses the field heading. The raw gyro is never reset, so it has an unknown offset from the field
         Rotation2d gyroAngle = driveBase.getHeading();
-        if(Robot.isBlueAlliance) gyroAngle = gyroAngle.plus(Rotation2d.PI); // since 2027 +X points at the blue wall
+        if(Robot.isBlueAlliance()) gyroAngle = gyroAngle.plus(Rotation2d.PI); // since 2027 +X points at the blue wall
 
         ChassisVelocities robotRelativeSpeeds = fieldRelativeSpeeds.toRobotRelative(gyroAngle);
 

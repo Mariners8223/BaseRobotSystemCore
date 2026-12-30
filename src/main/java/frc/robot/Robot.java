@@ -29,14 +29,6 @@ import frc.util.Elastic;
 
 
 public class Robot extends LoggedRobot {
-    public static boolean isRedAlliance = false;
-
-    /**
-     * +X points at the blue wall since 2027, so the driving of blue drivers has to be flipped (it used to be red).
-     * false until the alliance is known
-     */
-    public static boolean isBlueAlliance = false;
-
     private static final Field2d field = new Field2d();
 
 
@@ -62,8 +54,6 @@ public class Robot extends LoggedRobot {
         SignalLogger.enableAutoLogging(false);
         DataLogManager.stop();
 
-        updateAlliance();
-
         Logger.start();
         new RobotContainer();
 
@@ -75,11 +65,14 @@ public class Robot extends LoggedRobot {
     }
 
 
-    private static void updateAlliance() {
-        Alliance alliance = MatchState.getAlliance().orElse(null);
-
-        isRedAlliance = alliance == Alliance.RED;
-        isBlueAlliance = alliance == Alliance.BLUE;
+    /**
+     * +X points at the blue wall since 2027, so the driving of blue drivers has to be flipped (it used to be red).
+     * Always ask again instead of saving the answer: the alliance can change until the match starts.
+     *
+     * @return false until the alliance is known
+     */
+    public static boolean isBlueAlliance() {
+        return MatchState.getAlliance().orElse(Alliance.RED) == Alliance.BLUE;
     }
 
     public static void clearObjectPoseField(String name) {
@@ -102,11 +95,5 @@ public class Robot extends LoggedRobot {
         // RobotContainer.pollAlerts();
         // RobotContainer.updateElastic();
     }
-
-    @Override
-    public void disabledPeriodic() {
-        updateAlliance();
-    }
-
 
 }
