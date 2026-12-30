@@ -27,6 +27,12 @@ public class VisionConstants {
     public static final double maxDistanceFromTargetSingle = 3.0;
     public static final double maxDistanceFromTargetMulti = 5.0;
 
+    // Frames older than this (seconds) are ignored. The pose estimator only remembers the last 1.5 seconds.
+    public static final double maxFrameAgeSec = 1.5;
+
+    // Frames from the future mean that the clocks of the camera and the robot aren't synced. Small errors are fine (seconds).
+    public static final double maxFrameFutureSec = 0.1;
+
     // Vision is ignored while spinning faster than this (deg/s), because of motion blur and timestamp errors.
     public static final double maxYawRateDegPerSec = 360;
 

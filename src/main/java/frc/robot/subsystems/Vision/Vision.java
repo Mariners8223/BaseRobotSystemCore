@@ -5,6 +5,7 @@
 package frc.robot.subsystems.Vision;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Optional;
 import java.util.function.DoubleSupplier;
@@ -110,6 +111,8 @@ public class Vision extends SubsystemBase {
                 secondsSinceOdometryUntrustedSupplier.getAsDouble() < VisionConstants.odometryUntrustedTimeSec;
         Logger.recordOutput("Vision/Odometry Untrusted", odometryUntrusted);
 
+        ArrayList<Measurement> measurements = new ArrayList<>();
+
         for (VisionCamera camera : cameras) {
             camera.camera.addHeadingData(now, heading);
             camera.update();
@@ -135,7 +138,7 @@ public class Vision extends SubsystemBase {
             for (VisionIO.VisionFrame frame : camera.inputs.visionFrames) {
                 if (!frame.hasTarget() || frame.tagCount() <= 0) continue;
 
-                String reason = getRejectionReason(frame, yawRate, tilt);
+                String reason = getRejectionReason(frame, now, yawRate, tilt);
 
                 if (reason != null) {
                     rejectedPoses.add(frame.robotPose());
@@ -147,7 +150,7 @@ public class Vision extends SubsystemBase {
                 var stdDevs = getStdDevs(frame.averageTargetDistance(), frame.tagCount(), frame.estimationType(), camera,
                         odometryUntrusted);
 
-                poseConsumer.accept(frame.robotPose().toPose2d(), frame.timeStamp(), stdDevs);
+                measurements.add(new Measurement(frame.robotPose().toPose2d(), frame.timeStamp(), stdDevs));
 
                 acceptedPoses.add(frame.robotPose());
                 if (frame.estimationType() == VisionIO.EstimationType.MULTIPLE_TARGETS && frame.tagCount() >= 2)
@@ -163,6 +166,11 @@ public class Vision extends SubsystemBase {
             Logger.recordOutput("Vision/" + camera.cameraName + "/Rejected Poses", rejectedPoses.toArray(new Pose3d[0]));
             Logger.recordOutput("Vision/" + camera.cameraName + "/Rejected Reason", rejectionReasons.toArray(new String[0]));
         }
+        // from old to new, because the pose estimator forgets every measurement that is newer than the one it gets
+        measurements.sort(Comparator.comparingDouble(Measurement::timeStamp));
+        for (Measurement measurement : measurements)
+            poseConsumer.accept(measurement.pose(), measurement.timeStamp(), measurement.stdDevs());
+
         Logger.recordOutput("Vision/All Accepted", allAcceptedPoses.toArray(new Pose3d[0]));
         Logger.recordOutput("Vision/All Rejected", allRejectedPoses.toArray(new Pose3d[0]));
 
@@ -201,8 +209,11 @@ public class Vision extends SubsystemBase {
      *
      * @return null if the frame is good, otherwise a short reason for the log
      */
-    private String getRejectionReason(VisionIO.VisionFrame frame, double yawRateDegPerSec, double tiltDeg) {
+    private String getRejectionReason(VisionIO.VisionFrame frame, double now, double yawRateDegPerSec, double tiltDeg) {
         if (frame.estimationType() == null) return "No Estimation Type";
+
+        double age = now - frame.timeStamp();
+        if (age > VisionConstants.maxFrameAgeSec || age < -VisionConstants.maxFrameFutureSec) return "Impossible Time";
 
         // motion blur / timestamp error while spinning fast (Limelight MegaTag2 rule)
         if (yawRateDegPerSec > VisionConstants.maxYawRateDegPerSec) return "Spinning Too Fast";
@@ -234,6 +245,9 @@ public class Vision extends SubsystemBase {
         double poseY = pose.getY();
         double poseZ = pose.getZ();
 
+        // a pose that isn't a number would break the pose estimator for the rest of the match
+        if (!Double.isFinite(poseX + poseY + poseZ + pose.getRotation().getZ())) return false;
+
         // 0,0 is the center of the field since 2027
         if (Math.abs(poseX) > VisionConstants.FIELD_LAYOUT.getFieldLength() / 2) return false;
         if (Math.abs(poseY) > VisionConstants.FIELD_LAYOUT.getFieldWidth() / 2) return false;
@@ -255,14 +269,16 @@ public class Vision extends SubsystemBase {
         if (frame.estimationType() == VisionIO.EstimationType.MULTIPLE_TARGETS) {
             return frame.reprojectionError() <= VisionConstants.maxMultiReprojectionError;
         }
-        return frame.poseAmbiguity() <= VisionConstants.maxSingleAmbiguity;
+        // -1 means that the camera has no 3D solution
+        return frame.poseAmbiguity() >= 0 && frame.poseAmbiguity() <= VisionConstants.maxSingleAmbiguity;
     }
 
     private boolean checkDistance(double distance, VisionIO.EstimationType estimationType){
         if (estimationType == null) {
             return false;
         }
-        return distance <= estimationType.getMaxDistance();
+        // a distance of 0 would give a std dev of 0, which means trusting the camera completely
+        return distance > 0 && distance <= estimationType.getMaxDistance();
     }
 
     /**
@@ -304,6 +320,9 @@ public class Vision extends SubsystemBase {
     public interface VisionConsumer {
         void accept(Pose2d pose, double timeStamp, Matrix<N3, N1> stdDevs);
     }
+
+
+    private record Measurement(Pose2d pose, double timeStamp, Matrix<N3, N1> stdDevs) {}
 
 
     private static class VisionCamera {

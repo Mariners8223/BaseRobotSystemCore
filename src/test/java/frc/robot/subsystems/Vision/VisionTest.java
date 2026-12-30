@@ -22,10 +22,11 @@ import org.wpilib.system.Timer;
 
 /** Uses a fake camera to check which frames are allowed to change the pose of the robot. */
 class VisionTest extends SimTest {
-    private record Measurement(Pose2d pose, Matrix<N3, N1> stdDevs) {}
+    private record Measurement(Pose2d pose, double timeStamp, Matrix<N3, N1> stdDevs) {}
 
     private final List<Measurement> accepted = new ArrayList<>();
     private VisionFrame[] frames = {};
+    private VisionFrame[] secondCameraFrames = {};
     private double yawRate = 0;
     private double tilt = 0;
     private double secondsSinceHit = 1000;
@@ -36,9 +37,9 @@ class VisionTest extends SimTest {
         vision = new Vision(
                 camera -> inputs -> {
                     inputs.isConnected = true;
-                    inputs.visionFrames = camera == CameraConstants.FRONT_CAMERA ? frames : new VisionFrame[0];
+                    inputs.visionFrames = camera == CameraConstants.FRONT_CAMERA ? frames : secondCameraFrames;
                 },
-                (pose, timeStamp, stdDevs) -> accepted.add(new Measurement(pose, stdDevs)),
+                (pose, timeStamp, stdDevs) -> accepted.add(new Measurement(pose, timeStamp, stdDevs)),
                 () -> Pose2d.ZERO, () -> yawRate, () -> tilt, () -> secondsSinceHit);
     }
 
@@ -50,6 +51,12 @@ class VisionTest extends SimTest {
 
     private static VisionFrame goodFrame() {
         return frame(2, 0, EstimationType.MULTIPLE_TARGETS, 0.5, 2, 2);
+    }
+
+    private static VisionFrame goodFrameAt(double timeStamp) {
+        VisionFrame good = goodFrame();
+        return new VisionFrame(true, timeStamp, 0, good.robotPose(), 0, good.reprojectionError(),
+                good.estimationType(), good.averageTargetDistance(), good.tagCount());
     }
 
     /** @return how many frames were accepted */
@@ -107,5 +114,34 @@ class VisionTest extends SimTest {
         see(goodFrame());
 
         assertTrue(accepted.get(0).stdDevs().get(0, 0) < normal);
+    }
+
+    @Test
+    void rejectsFramesWithoutARealSolution() {
+        assertEquals(0, see(frame(2, 0, EstimationType.MULTIPLE_TARGETS, 0.5, 0, 2)), "distance of 0");
+        assertEquals(0, see(frame(Double.NaN, 0, EstimationType.MULTIPLE_TARGETS, 0.5, 2, 2)), "not a number");
+
+        VisionFrame no3d = new VisionFrame(true, Timer.getTimestamp(), 0, new Pose3d(), -1, 0,
+                EstimationType.SINGLE_TARGET, 2, 1);
+        assertEquals(0, see(no3d), "an ambiguity of -1 means there is no 3D solution");
+    }
+
+    @Test
+    void rejectsFramesWithAnImpossibleTime() {
+        step(5);
+        assertEquals(0, see(goodFrameAt(Timer.getTimestamp() - 3)), "too old");
+        assertEquals(0, see(goodFrameAt(Timer.getTimestamp() + 100)), "from the future");
+        assertFalse(vision.isPoseConfident());
+    }
+
+    // the pose estimator forgets every measurement that is newer than the one it gets
+    @Test
+    void sendsTheFramesOfAllCamerasFromOldToNew() {
+        step(1);
+        double now = Timer.getTimestamp();
+        secondCameraFrames = new VisionFrame[]{goodFrameAt(now - 0.05)};
+
+        assertEquals(2, see(goodFrameAt(now - 0.02)));
+        assertTrue(accepted.get(0).timeStamp() < accepted.get(1).timeStamp());
     }
 }

@@ -55,12 +55,12 @@ public class SimGyroIO extends GyroIO{
 
     @Override
     public double getPitch() {
-        return 0;
+        return inputs.pitch; // 0 in simulation, and the logged value in replay
     }
 
     @Override
     public double getRoll() {
-        return 0;
+        return inputs.roll;
     }
 
     @Override
