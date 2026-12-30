@@ -1,38 +1,28 @@
 package frc.robot;
 
-import com.ctre.phoenix6.SignalLogger;
-
-import org.wpilib.command2.Command;
-import org.wpilib.command2.Commands;
-import org.wpilib.command2.SequentialCommandGroup;
 import org.wpilib.command2.button.CommandDualSenseController;
-import frc.robot.subsystems.TestForPidAndFF.testCommand;
-import frc.robot.subsystems.TestForPidAndFF.testSub;
-import frc.robot.subsystems.TestForPidAndFF.testSysid;
+import frc.robot.commands.Drive.DriveCommand;
+import frc.robot.subsystems.DriveTrain.DriveBase;
 
+/** Creates the subsystems and connects the controller buttons to commands. */
 public class RobotContainer {
-    
-    private final testSub test;
-    private final testSysid sysid;
-    public static CommandDualSenseController driveController;
+    private final CommandDualSenseController driveController = new CommandDualSenseController(0);
+
+    private final DriveBase driveBase = new DriveBase();
 
     public RobotContainer() {
-        test = new testSub();
-        sysid = new testSysid(test);
-        driveController = new CommandDualSenseController(0);
-
         configureBindings();
     }
 
     private void configureBindings() {
+        // left stick moves, right stick turns, R2 slows down
+        driveBase.setDefaultCommand(new DriveCommand(driveBase, driveController));
 
-        driveController.L1().whileTrue(new testCommand(test, 3000));
-        driveController.triangle().whileTrue(new SequentialCommandGroup(
-            sysid.getForwardRoutineDynamic(),
-            sysid.getReverseRoutinequasistatic(),
-            sysid.getForwardsRoutinequasistatic(),
-            sysid.getReverseRoutineDynamic()
-        ));
+        // press while the robot faces away from the driver
+        driveController.options().onTrue(driveBase.resetOnlyDirection());
     }
 
+    public DriveBase getDriveBase() {
+        return driveBase;
+    }
 }
