@@ -211,7 +211,8 @@ public class MarinersTalonFX extends MarinersController {
 
     @Override
     protected void setPIDFMotor(PIDFGains gains) {
-        Slot0Configs slot0 = new Slot0Configs();
+        // part of config, so that applying the whole config later doesn't erase the gains
+        Slot0Configs slot0 = config.Slot0;
 
         slot0.kP = gains.getP() / measurements.getGearRatio() / 12;
 

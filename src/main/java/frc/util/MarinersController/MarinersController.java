@@ -316,7 +316,7 @@ public abstract class MarinersController {
         measurements.update(dt);
 
         if (isRunningPIDTuning && location == ControllerLocation.MOTOR) {
-            PIDFGains newGains = PIDFGains.fromController(pidController);
+            PIDFGains newGains = currentGains.withPID(pidController);
             if (!newGains.equals(currentGains)) {
                 setPIDFMotor(newGains);
                 currentGains = newGains;
@@ -336,12 +336,17 @@ public abstract class MarinersController {
             }
 
             if(!controlMode.isPositionControl() && softLimits != null){
-                if(measurements.getPosition() >= softLimits[1] && setpoint.position > 0){
-                    setpoint.position = 0;
-                }
-                else if(measurements.getPosition() <= softLimits[0] && setpoint.position < 0){
-                    setpoint.position = 0;
+                double position = measurements.getPosition();
+                boolean canGoUp = position < softLimits[1];
+                boolean canGoDown = position > softLimits[0];
 
+                if((setpoint.position > 0 && !canGoUp) || (setpoint.position < 0 && !canGoDown)){
+                    setpoint = new TrapezoidProfile.State(0, 0);
+                }
+                // without this, a velocity profile speeds up again in the next loop
+                if(controlMode == ControlMode.ProfiledVelocity &&
+                        ((goal.position > 0 && !canGoUp) || (goal.position < 0 && !canGoDown))){
+                    goal = new TrapezoidProfile.State(0, 0);
                 }
             }
             else{
@@ -382,8 +387,8 @@ public abstract class MarinersController {
             //calculate the feed forward
             if (ffController != null) {
                     feedForward = switch (controlMode) {
-                    // go to a position, no planned speed → only kS to beat friction
-                    case Position -> ffController.calculateStatic(setpoint.position - measurement);
+                    // go to a position, no planned speed → kS to beat friction and kG to hold against gravity
+                    case Position -> ffController.calculateStatic(setpoint.position - measurement, measurement);
 
                     // go to a position smoothly → v from the profile, a = change in v per loop
                     case ProfiledPosition -> ffController.calculate(setpoint.velocity, (setpoint.velocity - lastProfileVelocity) / dt, measurement);
@@ -558,10 +563,27 @@ public abstract class MarinersController {
     }
 
     /**
-     * @return true if the pid controller is at the setpoint (within the tolerance)
+     * compares the measurement with the final target (in profiled modes: the goal, and not the current point of the profile)
+     * the gains need a tolerance for this, in the units of the measurements
+     *
+     * @return true if the motor is at the target. Always false while the motor is stopped or isn't using pid
      */
     public boolean atSetpoint() {
-        return pidController.atSetpoint();
+        try {
+            setpointLock.lock();
+
+            if (!controlMode.needPID()) return false;
+
+            double target = controlMode.needMotionProfile() ? goal.position : setpoint.position;
+            double measurement = controlMode.isPositionControl() ? getPosition() : getVelocity();
+
+            if (wrappingMinMax != null && controlMode.isPositionControl())
+                target = calculatePositionWrapping(measurement, target);
+
+            return Math.abs(target - measurement) <= currentGains.getTolerance();
+        } finally {
+            setpointLock.unlock();
+        }
     }
 
     /**
@@ -609,6 +631,8 @@ public abstract class MarinersController {
         try {
             setpointLock.lock();
 
+            if (this.controlMode == ControlMode.Follower) return;
+
             if (RobotState.isDisabled()) {
                 if (this.controlMode != ControlMode.Stopped) {
                     stopMotorOutput();
@@ -623,6 +647,7 @@ public abstract class MarinersController {
             }
 
             startProfileFromMeasurement(controlMode);
+            if (controlMode != this.controlMode && pidController != null) pidController.reset(); // forget the old integral
             this.controlMode = controlMode;
             this.arbitraryFeedForward = arbitraryFeedForward;
 
@@ -648,47 +673,7 @@ public abstract class MarinersController {
      * @param controlMode the control mode of the controller
      */
     public void setReference(double setpoint, ControlMode controlMode) {
-
-        Objects.requireNonNull(controlMode, "Control mode cannot be null");
-
-        if (controlMode.needPID()) Objects.requireNonNull(pidController, "PID control on mode requires pid gains");
-
-        if (controlMode.needMotionProfile())
-            Objects.requireNonNull(profileConstraints, "Profiled control mode requires a profile");
-
-        try {
-            setpointLock.lock();
-
-            if (RobotState.isDisabled()) {
-                if (this.controlMode != ControlMode.Stopped) {
-                    stopMotorOutput();
-                    this.controlMode = ControlMode.Stopped;
-
-                }
-                return;
-            }
-
-            if (controlMode == ControlMode.Follower) {
-                DriverStationErrors.reportError("cannot set reference to a follower motor", true);
-                return;
-            }
-
-            startProfileFromMeasurement(controlMode);
-            this.controlMode = controlMode;
-            this.arbitraryFeedForward = 0;
-
-            switch (controlMode) {
-                case Voltage -> this.setpoint.position = Math.clamp(setpoint, maxMinOutput[1], maxMinOutput[0]);
-                case DutyCycle ->
-                        this.setpoint.position = Math.clamp(setpoint, maxMinOutput[1] / 12, maxMinOutput[0] / 12);
-                case Position, Velocity -> this.setpoint.position = setpoint;
-                case ProfiledPosition, ProfiledVelocity -> this.goal = new TrapezoidProfile.State(setpoint, 0);
-                default -> stopMotorOutput();
-            }
-
-        } finally {
-            setpointLock.unlock();
-        }
+        setReference(setpoint, controlMode, 0);
     }
 
     /**
@@ -717,6 +702,8 @@ public abstract class MarinersController {
         try {
             setpointLock.lock();
 
+            if (this.controlMode == ControlMode.Follower) return;
+
             if (RobotState.isDisabled()) {
                 if (this.controlMode != ControlMode.Stopped) {
                     stopMotorOutput();
@@ -732,6 +719,7 @@ public abstract class MarinersController {
             }
 
             startProfileFromMeasurement(controlMode);
+            if (controlMode != this.controlMode && pidController != null) pidController.reset(); // forget the old integral
             this.controlMode = controlMode;
             this.goal = new TrapezoidProfile.State(goal.position, goal.velocity);
         } finally {
@@ -755,6 +743,7 @@ public abstract class MarinersController {
     public void stopMotor() {
         try {
             setpointLock.lock();
+            if (controlMode == ControlMode.Follower) return;
             controlMode = ControlMode.Stopped;
         } finally {
             setpointLock.unlock();
@@ -995,46 +984,10 @@ public abstract class MarinersController {
         return softLimits != null;
     }
 
-    /**
-     * sets the pid gains and feed forward of the controller
-     *
-     * @param gains       the pid gains of the controller (F is ignored)
-     * @param feedForward the function that calculates the feed forward of the controller based on the measurement
-     */
-    public void setPIDF(PIDFGains gains, Double feedForward) {
-
-        Objects.requireNonNull(gains, "Gains cannot be null");
-
-        Objects.requireNonNull(feedForward, "Feed forward cannot be null");
-
-        this.currentGains = gains;
-
-        pidController = gains.createPIDController(1 / RUN_HZ);
-
-        setPIDFMotor(gains);
-
-        if (gains.getFGains() != null) {
-            setFF(gains.getFGains());
-        }
-
-        this.feedForward = feedForward;
-    }
-    /**
-    * gets the feedforward in a function
-    */
+    /** @return the feed forward that was calculated in the last loop, in volts */
     public double getFeedForward() {
         return feedForward;
     }
-    /**
-     * sets the feedforward to a function
-     *
-     * @param feedForward should return the feedForward value (units are Volts / reference Units)
-     */
-    public void setFeedForward(double feedForward) {
-
-        this.feedForward = feedForward;
-    }
-
     /**
      * sends the pid to the dashboard (the pid values are in Tunables, the feed forward is in Telemetry)
      * that way you can change the pid values on the fly
@@ -1140,7 +1093,7 @@ public abstract class MarinersController {
      * @param deadBand the deadband of the motor in duty cycle
      */
     public void setMotorDeadBandDutyCycle(double deadBand) {
-        motorVoltageDeadBand = deadBand;
+        motorVoltageDeadBand = Math.abs(deadBand) * 12;
         setMotorDeadBandDutyCycleMotor(deadBand);
     }
 

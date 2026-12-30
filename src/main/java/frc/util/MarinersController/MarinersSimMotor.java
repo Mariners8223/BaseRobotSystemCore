@@ -37,6 +37,10 @@ public class MarinersSimMotor extends MarinersController {
     private MarinersMeasurements createMeasurement(double unitConversion) {
         return new MarinersMeasurements(
                 () -> {
+                    if (motorMasterVoltage != null) {
+                        motorOutput = motorMasterVoltage.getAsDouble();
+                        motor.setInputVoltage(motorOutput);
+                    }
                     motor.update(1 / RUN_HZ);
                     return UnitConversions.radiansToRotations(motor.getAngularPosition());
                 },
@@ -154,10 +158,6 @@ public class MarinersSimMotor extends MarinersController {
             case Stopped, Follower -> motorOutput = 0;
             case DutyCycle -> motorOutput = output * 12;
             case Voltage -> motorOutput = output;
-        }
-
-        if (motorMasterVoltage != null) {
-            motorOutput = motorMasterVoltage.getAsDouble();
         }
 
         motor.setInputVoltage(motorOutput);

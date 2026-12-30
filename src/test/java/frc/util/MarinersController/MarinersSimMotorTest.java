@@ -1,13 +1,17 @@
 package frc.util.MarinersController;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import frc.SimTest;
 import frc.util.FFGains;
 import frc.util.MarinersController.MarinersController.ControlMode;
+import frc.util.MarinersController.MarinersController.GravityType;
 import frc.util.PIDFGains;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.wpilib.math.controller.PIDController;
 import org.wpilib.math.system.DCMotor;
 
 class MarinersSimMotorTest extends SimTest {
@@ -66,6 +70,82 @@ class MarinersSimMotorTest extends SimTest {
         step(2);
 
         assertEquals(2 / KV / (2 * Math.PI), motor.getVelocity(), 0.5);
+    }
+
+    @Test
+    void followerMovesWithItsLeaderAndIgnoresReferences() {
+        MarinersSimMotor follower = new MarinersSimMotor("Test Follower", DCMotor.getKrakenX60(1), KV, KA, 1, 1);
+        follower.setMotorAsFollower(motor, true);
+
+        motor.setVoltage(2);
+        follower.setVoltage(0);
+        follower.stopMotor();
+        step(2);
+
+        assertEquals(ControlMode.Follower, follower.getControlMode());
+        assertTrue(motor.getVelocity() > 10);
+        assertEquals(-motor.getVelocity(), follower.getVelocity(), 0.5);
+    }
+
+    @Test
+    void softLimitStopsAVelocityProfile() {
+        motor.setPIDF(new PIDFGains(0.1, 0, 0, feedForward()));
+        motor.setProfile(20, 100);
+        motor.enableSoftLimits(-5, 5);
+
+        motor.setReference(5, ControlMode.ProfiledVelocity);
+        step(3);
+
+        assertTrue(motor.getPosition() > 5, "it has to reach the limit");
+        assertEquals(0, motor.getVelocity(), 0.05);
+    }
+
+    @Test
+    void atSetpointComparesWithTheFinalTarget() {
+        motor.setPIDF(new PIDFGains(0.1, 0, 0, feedForward(), 0.5, Double.POSITIVE_INFINITY));
+        motor.setProfile(20, 100);
+
+        motor.setReference(20, ControlMode.ProfiledVelocity);
+        assertFalse(motor.atSetpoint(), "right after the reference");
+        step(0.5);
+        assertFalse(motor.atSetpoint(), "half way");
+        step(2);
+        assertTrue(motor.atSetpoint());
+    }
+
+    @Test
+    void positionModeHoldsAgainstGravity() {
+        motor.setPIDF(new PIDFGains(0, 0, 0, new FFGains(0, 0, 0, 1.5, GravityType.ELEVATOR)));
+
+        motor.setReference(0, ControlMode.Position);
+        step(0.1);
+
+        assertEquals(1.5, motor.getFeedForward(), 1e-9);
+    }
+
+    @Test
+    void deadBandIsInDutyCycle() {
+        motor.setPIDF(new PIDFGains(1, 0, 0));
+        motor.setMotorDeadBandDutyCycle(0.05); // 0.6 volts
+
+        motor.setReference(0.5, ControlMode.Position);
+        step(1);
+
+        assertEquals(0, motor.getPosition(), 1e-6);
+    }
+
+    @Test
+    void tuningKeepsTheOtherGains() {
+        PIDFGains gains = new PIDFGains(1, 2, 3, feedForward(), 0.5, 4);
+
+        PIDFGains tuned = gains.withPID(new PIDController(10, 20, 30));
+
+        assertEquals(10, tuned.getP());
+        assertEquals(20, tuned.getI());
+        assertEquals(30, tuned.getD());
+        assertEquals(gains.getFGains(), tuned.getFGains());
+        assertEquals(0.5, tuned.getTolerance());
+        assertEquals(4, tuned.getIZone());
     }
 
     @Test

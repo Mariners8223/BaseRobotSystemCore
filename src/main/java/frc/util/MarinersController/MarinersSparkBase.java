@@ -73,6 +73,10 @@ public class MarinersSparkBase extends MarinersController {
 
     public static final double ENERGY_LOSS_WATTS = 1;
 
+    // position and velocity need different gains, because the motor measures velocity in rotations per minute
+    private static final ClosedLoopSlot POSITION_SLOT = ClosedLoopSlot.kSlot0;
+    private static final ClosedLoopSlot VELOCITY_SLOT = ClosedLoopSlot.kSlot1;
+
     /**
      * sets the measurements for the motor controller using the built-in encoder
      * @param gearRatio the gear ratio of the motor controller (the value that the measurements will be divided by)
@@ -175,9 +179,9 @@ public class MarinersSparkBase extends MarinersController {
     public MarinersSparkBase(String name, ControllerLocation location, int id, boolean isBrushless, MotorType type, PIDFGains gains, double gearRatio) {
         this(name, location, id, isBrushless, type);
 
-        super.setPIDF(gains);
+        setMeasurements(gearRatio); // before the gains, because they depend on the gear ratio
 
-        setMeasurements(gearRatio);
+        super.setPIDF(gains);
     }
 
     /**
@@ -206,11 +210,11 @@ public class MarinersSparkBase extends MarinersController {
     public MarinersSparkBase(String name, ControllerLocation location, int id, boolean isBrushless, MotorType type, PIDFGains gains, TrapezoidProfile.Constraints profile, double gearRatio) {
         this(name, location, id, isBrushless, type);
 
+        setMeasurements(gearRatio); // before the gains, because they depend on the gear ratio
+
         super.setPIDF(gains);
 
         super.setProfile(profile);
-
-        setMeasurements(gearRatio);
     }
 
     /**
@@ -242,9 +246,9 @@ public class MarinersSparkBase extends MarinersController {
 
         super.setProfile(firstDerivativeLimit, secondDerivativeLimit);
 
-        super.setPIDF(gains);
+        setMeasurements(gearRatio); // before the gains, because they depend on the gear ratio
 
-        setMeasurements(gearRatio);
+        super.setPIDF(gains);
     }
 
     /**
@@ -295,6 +299,8 @@ public class MarinersSparkBase extends MarinersController {
                         gearRatio
                 )
         );
+
+        if (getPIDF() != null) setPIDFMotor(getPIDF()); // the gains depend on the gear ratio
     }
 
     /**
@@ -331,6 +337,8 @@ public class MarinersSparkBase extends MarinersController {
                         gearRatio
                 )
         );
+
+        if (getPIDF() != null) setPIDFMotor(getPIDF()); // the gains depend on the gear ratio
     }
 
     /**
@@ -423,7 +431,7 @@ public class MarinersSparkBase extends MarinersController {
         inputs.voltageInput = motor.getBusVoltage().get();
         inputs.voltageOutput = inputs.dutyCycle * inputs.voltageInput;
         inputs.temperature = motor.getMotorTemperature().get();
-        inputs.currentDraw = ((inputs.currentOutput * inputs.voltageInput + ENERGY_LOSS_WATTS) / inputs.voltageInput);
+        inputs.currentDraw = ((inputs.currentOutput * Math.abs(inputs.voltageOutput) + ENERGY_LOSS_WATTS) / inputs.voltageInput);
         inputs.powerOutput = inputs.voltageOutput * inputs.currentOutput;
         inputs.powerDraw = inputs.voltageInput * inputs.currentDraw;
 
@@ -479,10 +487,16 @@ public class MarinersSparkBase extends MarinersController {
         ClosedLoopConfig controller = config.closedLoop;
 
 
-        controller.p(gains.getP() / measurements.getGearRatio() / 12);
-        controller.i(gains.getI() / measurements.getGearRatio() / 12);
-        controller.d(gains.getD() / measurements.getGearRatio() / 12);
-        controller.iZone(gains.getIZone() / measurements.getGearRatio() / 12);
+        double toMotor = 1 / measurements.getGearRatio() / 12;
+        double iZone = Double.isFinite(gains.getIZone()) ? gains.getIZone() * measurements.getGearRatio() : 0; // 0 is no limit
+
+        controller.pid(gains.getP() * toMotor, gains.getI() * toMotor, gains.getD() * toMotor, POSITION_SLOT);
+        controller.iZone(iZone, POSITION_SLOT);
+
+        // the motor measures velocity in rotations per minute, and we use rotations per second
+        toMotor /= 60;
+        controller.pid(gains.getP() * toMotor, gains.getI() * toMotor, gains.getD() * toMotor, VELOCITY_SLOT);
+        controller.iZone(iZone * 60, VELOCITY_SLOT);
 
         REVLibError error = motor.configure(config, ResetMode.kNoResetSafeParameters, PersistMode.kNoPersistParameters);
 
@@ -531,8 +545,11 @@ public class MarinersSparkBase extends MarinersController {
             default -> SparkLowLevel.ControlType.kDutyCycle;
         };
 
-        // REVLibError error = motor.getClosedLoopController().setReference(output, controlType, 0, feedForward);
-        REVLibError error = motor.getClosedLoopController().setSetpoint(output, controlType, ClosedLoopSlot.kSlot0, feedForward);
+        boolean isVelocity = controlType == SparkLowLevel.ControlType.kVelocity;
+
+        REVLibError error = motor.getClosedLoopController().setSetpoint(
+                isVelocity ? output * 60 : output, // the motor uses rotations per minute
+                controlType, isVelocity ? VELOCITY_SLOT : POSITION_SLOT, feedForward);
 
         reportError("Error setting motor output", error);
     }

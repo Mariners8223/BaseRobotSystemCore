@@ -67,8 +67,11 @@ public class MarinersMeasurements {
         this.dt = dt;
 
         currentPosition = position.getAsDouble() / gearRatio;
+        double lastVelocity = currentVelocity;
         currentVelocity = velocity.getAsDouble() / gearRatio;
-        currentAcceleration = acceleration.getAsDouble() / gearRatio;
+        currentAcceleration = acceleration != null ?
+                acceleration.getAsDouble() / gearRatio :
+                (currentVelocity - lastVelocity) / dt;
     }
 
     /**
@@ -161,7 +164,6 @@ public class MarinersMeasurements {
         setPositionSupplier(position);
 
         createVelocitySupplier(position);
-        createAccelerationSupplier(velocity);
     }
 
     /**
@@ -175,8 +177,6 @@ public class MarinersMeasurements {
 
         setPositionSupplier(position);
         setVelocitySupplier(velocity);
-
-        createAccelerationSupplier(velocity);
     }
 
     /**
@@ -194,24 +194,6 @@ public class MarinersMeasurements {
             lastPosition[0] = currentPosition;
 
             return velocity;
-        };
-    }
-
-    /**
-     * create the acceleration supplier from the velocity supplier
-     * @param velocity the supplier for the velocity of the system (before gear ratio)
-     */
-    private void createAccelerationSupplier(DoubleSupplier velocity){
-        double[] lastVelocity = {velocity.getAsDouble()};
-
-        acceleration = () -> {
-            double currentVelocity = velocity.getAsDouble();
-
-            double acceleration = (currentVelocity - lastVelocity[0]) / dt;
-
-            lastVelocity[0] = currentVelocity;
-
-            return acceleration;
         };
     }
 }
