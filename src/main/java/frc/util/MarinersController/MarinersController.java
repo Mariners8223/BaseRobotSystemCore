@@ -321,6 +321,8 @@ public abstract class MarinersController {
                 setPIDFMotor(newGains);
                 currentGains = newGains;
             }
+        }
+
         double output;
         ControlMode controlMode;
 
@@ -410,14 +412,12 @@ public abstract class MarinersController {
                 output = 0;
             }
 
-        //sends the motor output to the motor
-        setOutput(Math.clamp(output, maxMinOutput[1], maxMinOutput[0]), ControlMode.Voltage, 0);
+            //sends the motor output to the motor
+            setOutput(Math.clamp(output, maxMinOutput[1], maxMinOutput[0]), ControlMode.Voltage, 0);
 
         } finally {
             setpointLock.unlock();
         }
-    }
-
     }
 
     private double calculatePositionWrapping(double measurement, double setpoint) {
