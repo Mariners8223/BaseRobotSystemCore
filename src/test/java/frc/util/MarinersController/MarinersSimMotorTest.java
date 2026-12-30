@@ -149,6 +149,24 @@ class MarinersSimMotorTest extends SimTest {
     }
 
     @Test
+    void aProfileStartsFromTheNewEncoderPosition() {
+        motor.setPIDF(new PIDFGains(20, 0, 0, feedForward()));
+        motor.setProfile(5, 10);
+
+        motor.setMotorEncoderPosition(3);
+        assertEquals(3, motor.getPosition(), 1e-9);
+
+        motor.setReference(3, ControlMode.ProfiledPosition);
+        for (int i = 0; i < 50; i++) {
+            step(0.02);
+            assertEquals(3, motor.getPosition(), 0.01, "it is already at the target");
+        }
+
+        motor.resetMotorEncoder();
+        assertEquals(0, motor.getPosition(), 1e-9);
+    }
+
+    @Test
     void disablingStopsTheMotorUntilANewReference() {
         motor.setPIDF(new PIDFGains(0.1, 0, 0, feedForward()));
         motor.setReference(20, ControlMode.Velocity);

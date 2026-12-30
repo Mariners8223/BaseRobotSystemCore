@@ -477,7 +477,7 @@ public class MarinersSparkBase extends MarinersController {
     }
 
     @Override
-    public void setMotorEncoderPosition(double position) {
+    protected void setMotorEncoderPositionMotor(double position) {
         motor.getEncoder().setPosition(position * measurements.getGearRatio());
     }
 
@@ -529,11 +529,6 @@ public class MarinersSparkBase extends MarinersController {
         REVLibError error = motor.configure(config, ResetMode.kNoResetSafeParameters, PersistMode.kNoPersistParameters);
 
         reportError("Error configuring motor inverted", error);
-    }
-
-    @Override
-    public void resetMotorEncoder() {
-        motor.getEncoder().setPosition(0);
     }
 
     @Override

@@ -23,12 +23,14 @@ public abstract class SimTest {
         HAL.initialize();
         SimHooks.pauseTiming();
 
+        // updates the motors. It registers itself only when it is first created, so it is registered again below
+        ControllerMaster controllerMaster = ControllerMaster.getInstance();
+
         CommandScheduler scheduler = CommandScheduler.getInstance();
         scheduler.cancelAll();
         scheduler.unregisterAllSubsystems();
         scheduler.getDefaultButtonLoop().clear();
-        // updates the motors, and is only registered when it is first created
-        scheduler.registerSubsystem(ControllerMaster.getInstance());
+        scheduler.registerSubsystem(controllerMaster);
 
         DriverStationSim.resetData();
         DriverStationSim.setDsAttached(true);

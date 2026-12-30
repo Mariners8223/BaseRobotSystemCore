@@ -829,8 +829,15 @@ public abstract class MarinersController {
 
     /**
     * sets the current limit and current threshold for the motor
-        @param currentLimit the output current soft limit (will try to avoid going above)
-    * @param currentThreshold the current draw the motor will shut off after drawing (can be lower than limit)
+    * the numbers mean different things on each motor controller:
+    * <ul>
+    * <li>TalonFX: currentLimit is the stator limit, currentThreshold is the supply limit (can be lower than the stator limit)
+    * <li>Spark: currentLimit is the smart limit, and above currentThreshold the motor shuts off for a moment
+    * (has to be higher than currentLimit)
+    * </ul>
+    *
+    * @param currentLimit the current in amps that the motor will try to stay below
+    * @param currentThreshold the second limit in amps, see above
     */
     public abstract void setCurrentLimits(int currentLimit, int currentThreshold);
 
@@ -1107,6 +1114,7 @@ public abstract class MarinersController {
     /**
      * is the motor inverted
      * true if counterclockwise is positive, false if clockwise is positive
+     * a TalonFX already starts with counterclockwise as positive, so there only false changes the direction
      *
      * @param inverted true if the motor is inverted, false if the motor is not inverted
      */
@@ -1116,7 +1124,9 @@ public abstract class MarinersController {
      * resets the motor encoder
      * (only works if the measurements are based on the encoder)
      */
-    public abstract void resetMotorEncoder();
+    public void resetMotorEncoder() {
+        setMotorEncoderPosition(0);
+    }
 
     /**
      * sets the motor encoder position
@@ -1125,7 +1135,13 @@ public abstract class MarinersController {
      *
      * @param position the position of the motor encoder (default is rotations)
      */
-    public abstract void setMotorEncoderPosition(double position);
+    public void setMotorEncoderPosition(double position) {
+        setMotorEncoderPositionMotor(position);
+        // the motor is measured again only in the next loop, and a profile that starts before that needs the new position
+        measurements.setCurrentPosition(position);
+    }
+
+    protected abstract void setMotorEncoderPositionMotor(double position);
 
 
     /**

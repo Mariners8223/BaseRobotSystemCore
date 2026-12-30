@@ -21,6 +21,7 @@ decided.
 ## Motors
 - `setCurrentLimits(limit, threshold)` means stator and supply limit on a TalonFX, but smart limit and hard
   cutoff on a Spark.
+- `setMotorInverted(true)` is already the default of a TalonFX, so only `false` flips it. On a Spark, `true` flips it.
 - The third argument of `setReference` is called `arbitraryFeedForward`, but it is an acceleration.
 - With `MOTOR`, a TalonFX ignores an external encoder from `setMeasurements`.
 - Spark control on the motor was never tested on a real Spark.

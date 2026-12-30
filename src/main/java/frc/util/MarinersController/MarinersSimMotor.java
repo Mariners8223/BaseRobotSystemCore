@@ -55,7 +55,7 @@ public class MarinersSimMotor extends MarinersController {
      * @param name            the name of the controller (for logging)
      * @param motorType       the type of motor to simulate (do not include the reduction)
      * @param motorReduction  the ratio between motor and the mechanism (motor turns / mechanism turns) (no unit conversion)
-     * @param unitConversion  if using any unit conversion (for example, if the mechanism is in meters, the unit conversion would be the meters per rotation)
+     * @param unitConversion  if using any unit conversion (for example, if the mechanism is in meters, the unit conversion would be the rotations per meter: rotations are divided by it)
      * @param momentOfInertia the moment of inertia of the system (in kg m^2) (after motor reduction (in mechanism units))
      */
     public MarinersSimMotor(String name, DCMotor motorType, double motorReduction, double unitConversion, double momentOfInertia) {
@@ -88,7 +88,7 @@ public class MarinersSimMotor extends MarinersController {
      * @param kV        the kv of the motor (in volts / w (radians per sec)) (in mechanism units)
      * @param kA        the ka of the motor (int volts / w / s (radians per sec^2)) (in mechanism units)
      * @param motorReduction  the ratio between motor and the mechanism (motor turns / mechanism turns) (no unit conversion)
-     * @param unitConversion  if using any unit conversion (for example, if the mechanism is in meters, the unit conversion would be the meters per rotation)
+     * @param unitConversion  if using any unit conversion (for example, if the mechanism is in meters, the unit conversion would be the rotations per meter: rotations are divided by it)
      */
     public MarinersSimMotor(String name, DCMotor motorType, double kV, double kA, double motorReduction, double unitConversion) {
         super(name, ControllerLocation.RIO);
@@ -107,7 +107,7 @@ public class MarinersSimMotor extends MarinersController {
      * @param kV        the kv of the motor (in mechanism units)
      * @param kA        the ka of the motor (in mechanism units)
      * @param motorReduction  the ratio between motor and the mechanism (motor turns / mechanism turns) (no unit conversion)
-     * @param unitConversion  if using any unit conversion (for example, if the mechanism is in meters, the unit conversion would be the meters per rotation)
+     * @param unitConversion  if using any unit conversion (for example, if the mechanism is in meters, the unit conversion would be the rotations per meter: rotations are divided by it)
      */
     public MarinersSimMotor(String name, DCMotor motorType,
                             Per<VoltageUnit, AngularVelocityUnit> kV,
@@ -130,7 +130,7 @@ public class MarinersSimMotor extends MarinersController {
      *
      * @param name  the name of the motor
      * @param motor the sim motor object don't forget to set the motor reduction (not unit conversion)
-     * @param unitConversion the unit conversion for the mechanism (for example, if the mechanism is in meters, the unit conversion would be the meters per rotation)
+     * @param unitConversion the unit conversion for the mechanism (for example, if the mechanism is in meters, the unit conversion would be the rotations per meter: rotations are divided by it)
      */
     public MarinersSimMotor(String name, DCMotorSim motor, double unitConversion) {
         super(name, ControllerLocation.RIO);
@@ -222,12 +222,7 @@ public class MarinersSimMotor extends MarinersController {
     }
 
     @Override
-    public void resetMotorEncoder() {
-        motor.setState(0, 0);
-    }
-
-    @Override
-    public void setMotorEncoderPosition(double position) {
+    protected void setMotorEncoderPositionMotor(double position) {
         motor.setState(UnitConversions.rotationsToRadians(position * measurements.getGearRatio()), motor.getAngularVelocity());
     }
 }

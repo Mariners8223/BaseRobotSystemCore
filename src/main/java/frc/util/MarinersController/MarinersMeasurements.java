@@ -74,6 +74,11 @@ public class MarinersMeasurements {
                 (currentVelocity - lastVelocity) / dt;
     }
 
+    /** replaces the measured position until the next update, for when the position of the encoder was just set */
+    void setCurrentPosition(double position){
+        currentPosition = position;
+    }
+
     /**
      * gets the current position of the system
      * @return the current position of the system

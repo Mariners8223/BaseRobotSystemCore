@@ -268,12 +268,7 @@ public class MarinersTalonFX extends MarinersController {
     }
 
     @Override
-    public void resetMotorEncoder() {
-        motor.setPosition(0);
-    }
-
-    @Override
-    public void setMotorEncoderPosition(double position) {
+    protected void setMotorEncoderPositionMotor(double position) {
         motor.setPosition(position * measurements.getGearRatio());
     }
 

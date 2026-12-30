@@ -32,33 +32,33 @@ Hardware is swapped through the existing IO classes. One session writes all the 
 Modify `MarinersController.java`.
 **Produces:** `abstract class SimTest` with `protected static void step(double seconds)` (runs the scheduler every 20 ms of
 simulated time), `enable()`, `disable()`, `setAlliance(AllianceStationID)`.
-- [ ] Tests `reachesVelocity`, `reachesPosition`, `stopsWhenDisabled`, `doesNotResumeAfterDisable` fail because output is 0
-- [ ] Move the brace in `runController()`, the tests pass, commit
+- [x] Tests `reachesVelocity`, `reachesPosition`, `stopsWhenDisabled`, `doesNotResumeAfterDisable` fail because output is 0
+- [x] Move the brace in `runController()`, the tests pass, commit
 
 ### Task 2: The robot drives
 **Files:** Modify `RobotContainer.java`. Create `src/test/java/frc/robot/RobotContainerTest.java`. Delete `testCommand.java`.
-- [ ] Test `drivesWithTheStick` and `staysStillWithoutController` through `RobotContainer`
-- [ ] Create `DriveBase` with `DriveCommand` as the default command, `options()` runs `resetOnlyDirection()`, commit
+- [x] Test `drivesWithTheStick` and `staysStillWithoutController` through `RobotContainer`
+- [x] Create `DriveBase` with `DriveCommand` as the default command, `options()` runs `resetOnlyDirection()`, commit
 
 ### Task 3: Driving, vision and math tests
 **Files:** Create `DriveBaseTest`, `DriveCommandTest`, `VisionTest`, `FieldConstantsTest`, `FFControllerTest` next to the
 packages they test.
-- [ ] Forward 1 m/s for 2 s moves about 2 m along the heading. Pose reset is kept
-- [ ] Stick forward gives +X for red and unknown, and -X for blue
-- [ ] Vision accepts a good frame and rejects tilted, spinning, off-field, no-tag and null-type frames
-- [ ] `fromBlueCorner(0, 0, 0)` is the blue corner. FF is `kS*sign(v) + kV*v + kA*a`. Commit
+- [x] Forward 1 m/s for 2 s moves about 2 m along the heading. Pose reset is kept
+- [x] Stick forward gives +X for red and unknown, and -X for blue
+- [x] Vision accepts a good frame and rejects tilted, spinning, off-field, no-tag and null-type frames
+- [x] `fromBlueCorner(0, 0, 0)` is the blue corner. FF is `kS*sign(v) + kV*v + kA*a`. Commit
 
 ### Task 4: Review and fixes
-- [ ] Three read-only agents: driving, vision, motor library. Check each finding, fix clear bugs test-first, commit each
+- [x] Three read-only agents: driving, vision, motor library. Check each finding, fix clear bugs test-first, commit each
 
 ### Task 5: Comments
-- [ ] Delete old code in `//fix:` comments, keep short reasons, no behavior change (compare the bytecode), commit
+- [x] Delete old code in `//fix:` comments, keep short reasons, no behavior change (compare the bytecode), commit
 
 ### Task 6: Example and guides
 **Files:** `TestForPidAndFF/*` becomes `subsystems/ExampleFlywheel/*`. Create `docs/guides/{add-a-subsystem,tune-a-motor,start-a-new-season,first-robot-run}.md`.
 Modify `CLAUDE.md`.
-- [ ] `ExampleFlywheelTest.reachesSpeed`, real, sim and replay IO, commands made in the subsystem, commit
-- [ ] Guides and `CLAUDE.md`, commit
+- [x] `ExampleFlywheelTest.reachesSpeed`, real, sim and replay IO, commands made in the subsystem, commit
+- [x] Guides and `CLAUDE.md`, commit
 
 ### Task 7: Final check
-- [ ] A fresh agent adds an intake in a copy. Fix what confused it. Full build, run the simulator, commit
+- [x] A fresh agent adds an intake in a copy. Fix what confused it. Full build, run the simulator, commit

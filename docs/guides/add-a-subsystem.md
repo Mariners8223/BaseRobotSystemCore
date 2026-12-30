@@ -37,11 +37,44 @@ each other. Combine them in `RobotContainer`, or in `frc/robot/commands` when th
 flywheel.spinAt(50).alongWith(Commands.waitUntil(flywheel::isReady).andThen(feeder.feed()));
 ```
 
-Every command that moves something needs an end that stops it. `runEnd(...)` does that.
+Every command that spins or drives something needs an end that stops it. `runEnd(...)` does that. A mechanism that
+has to stay up is different, see below.
+
+## Arms, elevators and everything that holds a position
+A stopped arm falls, so it always needs a target:
+- Make a `stow()` command with `run(...)` that sets the resting position, and use it as the default command.
+- Disabling the robot clears the target of every motor. The default command sets it again after enabling.
+- Commands that move the arm end by setting the resting position, not with `stopMotor()`. Default commands don't run
+  in the middle of a sequence.
+
+Set these in the constructor of the IO class:
+- `setProfile(maxVelocity, maxAcceleration)` and `enableSoftLimits(min, max)`
+- `setMotorIdleMode(true)`: brake, so it doesn't drop when disabled
+- `setMotorEncoderPosition(start)`: without an absolute encoder, the arm has to be there every time the code starts
+- `kG` in `FFGains`, with `GravityType.PIVOT` or `GravityType.ELEVATOR`. For `PIVOT`, 0 rotations must be horizontal
+
+`MarinersSimMotor` has **no gravity**, so kG pushes a simulated arm away from its target. Add gravity to the
+simulation and pass it to the motor with `new MarinersSimMotor(name, new ArmSim())`:
+
+```java
+class ArmSim extends DCMotorSim {
+    ArmSim() { // the simulation needs kV and kA in radians
+        super(Models.angularPositionFromSysId(KV / (2 * Math.PI), KA / (2 * Math.PI)),
+                DCMotor.getKrakenX60(1).withReduction(GEAR_RATIO));
+    }
+
+    @Override
+    protected Matrix<N2, N1> updateX(Matrix<N2, N1> state, Matrix<N1, N1> voltage, double dt) {
+        double gravityVolts = KG * Math.cos(state.get(0, 0)); // an elevator: just KG
+        return super.updateX(state, voltage.minus(VecBuilder.fill(gravityVolts)), dt);
+    }
+}
+```
 
 ## Common mistakes
 - Velocity is in rotations per **second**. Divide RPM by 60.
 - `ProfiledPosition` and `ProfiledVelocity` crash if `setProfile` was not called.
 - `MarinersSimMotor` takes kV and kA in **radians**, and `FFGains` takes them in **rotations**.
-- An arm or an elevator needs `kG` with `GravityType.PIVOT` or `GravityType.ELEVATOR`. For `PIVOT`, 0 rotations
-  must be horizontal. It also needs soft limits.
+- `setCurrentLimits(limit, threshold)` is different on each motor controller. On a Spark, the threshold has to be
+  higher than the limit.
+- `setMotorInverted(true)` changes nothing on a TalonFX. Use `false` to flip it.
