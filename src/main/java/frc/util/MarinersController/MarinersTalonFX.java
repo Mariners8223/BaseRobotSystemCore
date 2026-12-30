@@ -191,6 +191,7 @@ public class MarinersTalonFX extends MarinersController {
         return talonFX;
     }
 
+    @Override
     public void setMotionMagicMotor(PIDFGains pidfgains) {
         Slot0Configs gains = new Slot0Configs()
                 .withKS(pidfgains.getFGains().getS())
@@ -206,7 +207,6 @@ public class MarinersTalonFX extends MarinersController {
 
         checkStatus("gains", motor.getConfigurator().apply(gains));
         checkStatus("ramp limits", motor.getConfigurator().apply(ramp));
-        setMotionMagic(pidfgains);
     }
 
     private void checkStatus(String what, StatusCode status) {
@@ -353,6 +353,7 @@ protected void setMotorFollower(MarinersController master, boolean invert) {
             super.reportError(message, error.name());
         }
     }
+    
 
     @Override
     protected void setOutput(double motorOutput, ControlMode controlMode, double feedForward) {
