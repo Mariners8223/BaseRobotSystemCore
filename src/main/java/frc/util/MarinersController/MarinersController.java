@@ -17,6 +17,7 @@ import org.littletonrobotics.junction.AutoLog;
 import org.littletonrobotics.junction.Logger;
 
 import java.util.Map;
+import java.security.MessageDigest;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
@@ -90,18 +91,38 @@ public abstract class MarinersController {
          */
         ProfiledVelocity;
 
+        /**
+         * checks if the control mode uses a pid controller
+         *
+         * @return true if the control mode needs pid gains
+         */
         public boolean needPID() {
             return this != DutyCycle && this != Voltage && this != Stopped && this != Follower;
         }
 
+        /**
+         * checks if the control mode uses a motion profile
+         *
+         * @return true if the control mode is ProfiledPosition or ProfiledVelocity
+         */
         public boolean needMotionProfile() {
             return this == ProfiledPosition || this == ProfiledVelocity;
         }
 
+        /**
+         * checks if the control mode controls the position
+         *
+         * @return true if the control mode is Position or ProfiledPosition
+         */
         public boolean isPositionControl() {
             return this == Position || this == ProfiledPosition;
         }
 
+        /**
+         * checks if the control mode controls the velocity
+         *
+         * @return true if the control mode is Velocity or ProfiledVelocity
+         */
         public boolean isVelocityControl() {
             return this == Velocity || this == ProfiledVelocity;
         }
@@ -149,7 +170,11 @@ public abstract class MarinersController {
         */
         PIVOT
     }
- 
+    
+    /**
+     * The inputs of the controller that are logged
+     * (position, velocity, and acceleration are after gear ratio)
+     */
     @AutoLog
     public static class BaseControllerInputs {
         public double position = 0;
@@ -169,6 +194,10 @@ public abstract class MarinersController {
         public String currentFaults = "";
     }
 
+    /**
+     * The inputs that are read from the motor controller itself
+     * (filled by the motor extending this class)
+     */
     protected static class MotorInputs {
         protected double temperature = 0;
         protected double currentDraw = 0;
@@ -180,6 +209,11 @@ public abstract class MarinersController {
         protected double dutyCycle = 0;
         protected String currentFaults = "";
 
+        /**
+         * copies the motor inputs to the logged inputs of the controller
+         *
+         * @param inputs the logged inputs to fill
+         */
         protected void fillInputs(BaseControllerInputsAutoLogged inputs) {
             inputs.temperature = temperature;
             inputs.currentDraw = currentDraw;
@@ -298,6 +332,12 @@ public abstract class MarinersController {
     private volatile boolean isRunningPIDTuning = false;
 
     /**
+     * if motion magic is enabled
+     * when enabled, the profiled control modes run the motion profile on the motor controller instead of on the roborio
+     * (can only be undone by restarting the code)
+     */
+    private boolean motionMagicEnabled = false;
+    /**
      * the current pid gains (used for pid tuning)
      */
     private volatile PIDFGains currentGains;
@@ -315,14 +355,14 @@ public abstract class MarinersController {
 
         measurements.update(dt);
 
-        if (isRunningPIDTuning && location == ControllerLocation.MOTOR) {
-            PIDFGains newGains = currentGains.withPID(pidController);
+        if (isRunningPIDTuning && (location == ControllerLocation.MOTOR || motionMagicEnabled)) {
+            PIDFGains newGains = currentGains.withPID(pidController.getP(), pidController.getI(), pidController.getD());
             if (!newGains.equals(currentGains)) {
-                setPIDFMotor(newGains);
+                if (motionMagicEnabled) setMotionMagicMotor(newGains);
+                else setPIDFMotor(newGains);
                 currentGains = newGains;
             }
         }
-
         double output;
         ControlMode controlMode;
 
@@ -348,7 +388,7 @@ public abstract class MarinersController {
                         ((goal.position > 0 && !canGoUp) || (goal.position < 0 && !canGoDown))){
                     goal = new TrapezoidProfile.State(0, 0);
                 }
-            }
+            } 
             else{
                 setpoint.position = checkSoftLimitForPosition(setpoint.position);
 
@@ -368,6 +408,11 @@ public abstract class MarinersController {
                 default -> 0;
             };
             
+            if (motionMagicEnabled && controlMode.needMotionProfile()) {
+                setMotionMagicOutput(controlMode, goal.position * measurements.getGearRatio());
+                return;
+            }
+
             //check if needed to wrap the position
             if (wrappingMinMax != null && controlMode.isPositionControl()) {
                 setpoint.position = calculatePositionWrapping(measurement, setpoint.position);
@@ -387,8 +432,8 @@ public abstract class MarinersController {
             //calculate the feed forward
             if (ffController != null) {
                     feedForward = switch (controlMode) {
-                    // go to a position, no planned speed → kS to beat friction and kG to hold against gravity
-                    case Position -> ffController.calculateStatic(setpoint.position - measurement, measurement);
+                    // go to a position, no planned speed → only kS to beat friction
+                    case Position -> ffController.calculateStatic(setpoint.position - measurement, currentGains.getTolerance(), measurement);
 
                     // go to a position smoothly → v from the profile, a = change in v per loop
                     case ProfiledPosition -> ffController.calculate(setpoint.velocity, (setpoint.velocity - lastProfileVelocity) / dt, measurement);
@@ -425,17 +470,39 @@ public abstract class MarinersController {
         }
     }
 
+    /**
+     * wraps the setpoint so the controller takes the shortest way to it
+     *
+     * @param measurement the current position of the controller
+     * @param setpoint    the setpoint to wrap
+     * @return the setpoint that is closest to the measurement
+     */
     private double calculatePositionWrapping(double measurement, double setpoint) {
         double errorBound = (wrappingMinMax[1] - wrappingMinMax[0]) / 2.0;
 
         return MathUtil.inputModulus(setpoint - measurement, -errorBound, errorBound) + measurement;
     }
 
+    /**
+     * limits a position to be within the soft limits
+     * (does nothing if the soft limits are disabled)
+     *
+     * @param setPoint the position to limit
+     * @return the position within the soft limits
+     */
     private double checkSoftLimitForPosition(double setPoint){
         if(softLimits == null) return setPoint;
         return Math.clamp(setPoint, softLimits[0], softLimits[1]);
     }
 
+    /**
+     * actually sends the output to the motor
+     *
+     * @param output      the output to send (volts for Voltage, -1 to 1 for DutyCycle,
+     *                    and motor rotations or motor rotations per second for the pid control modes)
+     * @param controlMode the control mode of the output
+     * @param feedForward the feed forward to add to the output in volts (only used in the pid control modes)
+     */
     protected abstract void setOutput(double output, ControlMode controlMode, double feedForward);
 
     /**
@@ -610,6 +677,12 @@ public abstract class MarinersController {
         setMotorFollower(master, invert);
     }
 
+    /**
+     * sends the follower settings to the motor
+     *
+     * @param master the primary motor controller (the one that this motor will follow)
+     * @param invert true, if the motor should follow the master in reverse
+     */
     protected abstract void setMotorFollower(MarinersController master, boolean invert);
 
     /**
@@ -625,8 +698,8 @@ public abstract class MarinersController {
 
         if (controlMode.needPID()) Objects.requireNonNull(pidController, "PID control on mode requires pid gains");
 
-        if (controlMode.needMotionProfile())
-            Objects.requireNonNull(profileConstraints, "Profiled control mode requires a profile");
+        if (controlMode.needMotionProfile() && !motionMagicEnabled)
+            Objects.requireNonNull(profile, "Profiled control mode requires a profile");
 
         try {
             setpointLock.lock();
@@ -646,8 +719,7 @@ public abstract class MarinersController {
                 return;
             }
 
-            startProfileFromMeasurement(controlMode);
-            if (controlMode != this.controlMode && pidController != null) pidController.reset(); // forget the old integral
+            if (!motionMagicEnabled) startProfileFromMeasurement(controlMode);
             this.controlMode = controlMode;
             this.arbitraryFeedForward = arbitraryFeedForward;
 
@@ -673,7 +745,47 @@ public abstract class MarinersController {
      * @param controlMode the control mode of the controller
      */
     public void setReference(double setpoint, ControlMode controlMode) {
-        setReference(setpoint, controlMode, 0);
+
+        Objects.requireNonNull(controlMode, "Control mode cannot be null");
+
+        if (!motionMagicEnabled) if (controlMode.needPID()) Objects.requireNonNull(pidController, "PID control on mode requires pid gains");
+
+        if (controlMode.needMotionProfile() && !motionMagicEnabled)
+            Objects.requireNonNull(profile, "Profiled control mode requires a profile");
+        
+        try {
+            setpointLock.lock();
+
+            if (RobotState.isDisabled()) {
+                if (this.controlMode != ControlMode.Stopped) {
+                    stopMotorOutput();
+                    this.controlMode = ControlMode.Stopped;
+
+                }
+                return;
+            }
+
+            if (controlMode == ControlMode.Follower) {
+                DriverStation.reportError("cannot set reference to a follower motor", true);
+                return;
+            }
+
+            if (!motionMagicEnabled) startProfileFromMeasurement(controlMode);
+            this.controlMode = controlMode;
+            this.arbitraryFeedForward = 0;
+
+            switch (controlMode) {
+                case Voltage -> this.setpoint.position = MathUtil.clamp(setpoint, maxMinOutput[1], maxMinOutput[0]);
+                case DutyCycle ->
+                        this.setpoint.position = MathUtil.clamp(setpoint, maxMinOutput[1] / 12, maxMinOutput[0] / 12);
+                case Position, Velocity -> this.setpoint.position = setpoint;
+                case ProfiledPosition, ProfiledVelocity -> this.goal = new TrapezoidProfile.State(setpoint, 0);
+                default -> stopMotorOutput();
+            }
+
+        } finally {
+            setpointLock.unlock();
+        }
     }
 
     /**
@@ -695,9 +807,9 @@ public abstract class MarinersController {
             throw new IllegalArgumentException("Goal is only valid for Profiled control modes");
         }
 
-        Objects.requireNonNull(pidController, "PID control on mode requires pid gains");
+        if (!motionMagicEnabled) Objects.requireNonNull(pidController, "PID control on mode requires pid gains");
 
-        Objects.requireNonNull(profileConstraints, "Profiled control mode requires a profile");
+        if (!motionMagicEnabled) Objects.requireNonNull(profile, "Profiled control mode requires a profile");
 
         try {
             setpointLock.lock();
@@ -717,9 +829,8 @@ public abstract class MarinersController {
                 DriverStationErrors.reportError("cannot set reference to a follower motor", true);
                 return;
             }
+            if (!motionMagicEnabled) startProfileFromMeasurement(controlMode);
 
-            startProfileFromMeasurement(controlMode);
-            if (controlMode != this.controlMode && pidController != null) pidController.reset(); // forget the old integral
             this.controlMode = controlMode;
             this.goal = new TrapezoidProfile.State(goal.position, goal.velocity);
         } finally {
@@ -809,7 +920,13 @@ public abstract class MarinersController {
         if (gains.getFGains() != null) setFF(gains.getFGains());
     }
 
+    /**
+     * sends the pid gains to the motor
+     *
+     * @param gains the pid gains of the controller
+     */
     protected abstract void setPIDFMotor(PIDFGains gains);
+
 
     /**
     * sets the ff gains of the controller
@@ -826,6 +943,49 @@ public abstract class MarinersController {
 
     /** pushes the ff gains to the motor (only motors that support it override this) */
     protected void setFFMotor(FFGains gains) {};
+
+    /**
+     * sets the motion magic gains of the controller and enables motion magic
+     * after calling this, the profiled control modes will run the motion profile on the motor controller,
+     * so there is no need to set a profile
+     * WARNING only use this with motors that support motion magic (TalonFX),
+     * on other motors the profiled control modes will not send any output
+     *
+     * @param gains the pid gains, feed forward, max acceleration, and max jerk of the controller
+     *              (the units are motor rotations, before gear ratio) (the max velocity is not used)
+     * @throws NullPointerException if the gains are null
+     */
+    public void setMotionMagic(PIDFGains gains) {
+        Objects.requireNonNull(gains, "Gains cannot be null");
+        motionMagicEnabled = true;
+        setMotionMagicMotor(gains);
+    }
+
+    /**
+     * sends the motion magic gains to the motor (only motors that support it override this)
+     *
+     * @param gains the pid gains, feed forward, max acceleration, and max jerk of the controller
+     */
+    protected void setMotionMagicMotor(PIDFGains gains) {};
+
+    /**
+     * sends a motion magic target to the motor
+     * (called by the controller, to set a target use {@link #setReference(double, ControlMode)})
+     *
+     * @param controlMode the control mode of the target (needs to be ProfiledPosition or ProfiledVelocity)
+     * @param setpoint    the target in motor rotations or motor rotations per second (before gear ratio)
+     */
+    private void setMotionMagicOutput(ControlMode controlMode, double setpoint) {
+        setControl(controlMode, setpoint);
+    }
+
+    /**
+     * actually sends the motion magic target to the motor (only motors that support it override this)
+     *
+     * @param controlMode the control mode of the target (needs to be ProfiledPosition or ProfiledVelocity)
+     * @param setpoint    the target in motor rotations or motor rotations per second (before gear ratio)
+     */
+    protected void setControl(ControlMode controlMode, double setpoint) {};
 
     /**
     * sets the current limit and current threshold for the motor
@@ -967,6 +1127,17 @@ public abstract class MarinersController {
         return wrappingMinMax != null;
     }
 
+    /**
+     * Enables soft limits for the controller.
+     * In the position control modes, the target will be limited to be within the soft limits.
+     * In the other control modes, the setpoint will be 0 if the position is past a limit and the setpoint pushes further past it.
+     * WARNING this does not limit ProfiledVelocity when motion magic is enabled
+     *
+     * @param limits An array containing the minimum and maximum positions.
+     *               The array should have exactly two elements: the minimum value first, then the maximum value.
+     *               If null, the soft limits will be disabled.
+     * @throws IllegalArgumentException if the array length is not 2 or the minimum is bigger than the maximum.
+     */
     public void enableSoftLimits(Double[] limits) {
         if (limits != null && limits.length != 2) {
             throw new IllegalArgumentException("limits must have exactly 2 elements");
@@ -979,24 +1150,43 @@ public abstract class MarinersController {
         softLimits = limits;
     }
 
+    /**
+     * Enables soft limits for the controller.
+     *
+     * @param min the minimum position
+     * @param max the maximum position
+     * @throws IllegalArgumentException if the minimum is bigger than the maximum.
+     * @see #enableSoftLimits(Double[])
+     */
     public void enableSoftLimits(double min, double max) {
         enableSoftLimits(new Double[]{min, max});
     }
 
+    /**
+     * Disables the soft limits for the controller.
+     */
     public void disableSoftLimits() {
         enableSoftLimits(null);
     }
 
+    /**
+     * Checks if the soft limits are enabled for the controller.
+     *
+     * @return true if the soft limits are enabled, false otherwise.
+     */
     public boolean isSoftLimitsEnabled() {
         return softLimits != null;
     }
 
-    /** @return the feed forward that was calculated in the last loop, in volts */
-    public double getFeedForward() {
-        return feedForward;
-    }
     /**
-     * sends the pid to the dashboard (the pid values are in Tunables, the feed forward is in Telemetry)
+    * gets the feedforward in a function
+    */
+    public FFGains getFeedForward() {
+        return currentGains.getFGains();
+    }
+
+    /**
+     * sends the pid to the smart dashboard
      * that way you can change the pid values on the fly
      * WARNING this will break the feed forward if it is not static (base on the measurement)
      * if using a controller that is on the rio, you can't stop the values from being updated on the board
@@ -1040,6 +1230,11 @@ public abstract class MarinersController {
         this.measurements = measurements;
     }
 
+    /**
+     * gets the measurements of the controller
+     *
+     * @return the measurements of the controller (position, velocity, and acceleration)
+     */
     public MarinersMeasurements getMeasurements() {
         return measurements;
     }
@@ -1067,6 +1262,12 @@ public abstract class MarinersController {
         setMaxMinOutputMotor(max, min);
     }
 
+    /**
+     * sends the max and min output to the motor
+     *
+     * @param max the max output of the controller in volts
+     * @param min the min output of the controller in volts
+     */
     protected abstract void setMaxMinOutputMotor(double max, double min);
 
     /**

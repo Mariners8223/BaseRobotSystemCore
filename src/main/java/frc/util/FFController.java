@@ -169,7 +169,12 @@ public class FFController implements TelemetryLoggable {
 
     public double calculate(double velocitySetpoint, double accelerationSetpoint, double measuredPosition) {
         double staticV = Math.abs(velocitySetpoint) < 1e-3 ? 0 : m_ks * Math.signum(velocitySetpoint);
-        m_lastOutput  = staticV + calculateGravity(measuredPosition) + m_kv * velocitySetpoint + m_ka * accelerationSetpoint;
+        double gravityV = switch (m_gravityType) {
+            case NONE -> 0.0;
+            case PIVOT -> calculateGravity(measuredPosition);
+            case ELEVATOR -> m_kg;
+        };
+        m_lastOutput  = staticV + gravityV + m_kv * velocitySetpoint + m_ka * accelerationSetpoint;
         return m_lastOutput;
     }
 
@@ -218,18 +223,19 @@ public class FFController implements TelemetryLoggable {
     *         toward the setpoint.
     */
 
-    public double calculateStatic(double error, double measuredPosition) {
-        double staticV = Math.abs(error) < 1e-4 ? 0 : m_ks * Math.signum(error);
+    public double calculateStatic(double error, double tolerance, double measuredPosition) {
+        double staticV = Math.abs(error) <= Math.max(tolerance, 1e-4) ? 0 : m_ks * Math.signum(error);
         m_lastOutput = staticV + calculateGravity(measuredPosition);
         return m_lastOutput;
     }
 
-    private double calculateGravity(double measuredPosition) {
-        return switch (m_gravityType) {
-            case NONE -> 0.0;
-            case PIVOT -> m_kg * Math.cos(UnitConversions.rotationsToRadians(measuredPosition));
-            case ELEVATOR -> m_kg;
-        };
+    /** the voltage needed to hold against gravity */
+    public double calculateGravity(double measuredPosition) {
+    return switch (m_gravityType) {
+        case NONE -> 0.0;
+        case PIVOT -> m_kg * Math.cos(Units.rotationsToRadians(measuredPosition));
+        case ELEVATOR -> m_kg;
+    };
     }
 
     public double getLastOutput() {

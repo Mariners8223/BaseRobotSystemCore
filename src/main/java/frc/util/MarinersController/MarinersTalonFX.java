@@ -4,6 +4,7 @@ import com.ctre.phoenix6.BaseStatusSignal;
 import com.ctre.phoenix6.StatusCode;
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.configs.CurrentLimitsConfigs;
+import com.ctre.phoenix6.configs.MotionMagicConfigs;
 import com.ctre.phoenix6.configs.MotorOutputConfigs;
 import com.ctre.phoenix6.configs.Slot0Configs;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
@@ -18,6 +19,11 @@ import org.wpilib.units.measure.Temperature;
 import org.wpilib.units.measure.Voltage;
 import org.wpilib.hardware.bus.CANPort;
 import frc.util.CanConfig;
+
+import edu.wpi.first.units.measure.Current;
+import edu.wpi.first.units.measure.Temperature;
+import edu.wpi.first.units.measure.Voltage;
+import edu.wpi.first.wpilibj.DriverStation;
 import frc.util.PIDFGains;
 
 /**
@@ -55,13 +61,13 @@ public class MarinersTalonFX extends MarinersController {
     private final BaseStatusSignal[] signals;
 
     // the control requests are reused, so nothing is allocated every loop
-    private final PositionVoltage positionRequest = new PositionVoltage(0);
-    private final VelocityVoltage velocityRequest = new VelocityVoltage(0);
     private final VoltageOut voltageRequest = new VoltageOut(0);
     private final DutyCycleOut dutyCycleRequest = new DutyCycleOut(0);
     private final StaticBrake brakeRequest = new StaticBrake();
     private final CoastOut coastRequest = new CoastOut();
 
+    private final MotionMagicVelocityVoltage velocityRequest = new MotionMagicVelocityVoltage(0);
+    private final MotionMagicVoltage positionRequest = new MotionMagicVoltage(0);
     /**
      * create a new measurement object for the motor
      * using the built-in position, velocity, and acceleration
@@ -208,13 +214,35 @@ public class MarinersTalonFX extends MarinersController {
         return talonFX;
     }
 
+    @Override
+    protected void setMotionMagicMotor(PIDFGains pidfgains) {
+        Slot0Configs gains = new Slot0Configs()
+                .withKS(pidfgains.getFGains().getS())
+                .withKV(pidfgains.getFGains().getV())
+                .withKA(pidfgains.getFGains().getA())
+                .withKP(pidfgains.getP())
+                .withKI(pidfgains.getI())
+                .withKD(pidfgains.getD());
+
+        MotionMagicConfigs ramp = new MotionMagicConfigs()
+                .withMotionMagicAcceleration(pidfgains.getMaxAcceleration())
+                .withMotionMagicJerk(pidfgains.getMaxJerk());
+
+        checkStatus("gains", motor.getConfigurator().apply(gains));
+        checkStatus("ramp limits", motor.getConfigurator().apply(ramp));
+    }
+
+    private void checkStatus(String what, StatusCode status) {
+        if (!status.isOK()) {
+            DriverStation.reportError("Error setting motor Motion Magic " + what + ": " + status.getName(), false);
+        }
+    }
 
     @Override
     protected void setPIDFMotor(PIDFGains gains) {
         // part of config, so that applying the whole config later doesn't erase the gains
         Slot0Configs slot0 = config.Slot0;
 
-        // no / 12 like on a Spark: the position and velocity requests of Phoenix are in volts, not duty cycle
         slot0.kP = gains.getP() / measurements.getGearRatio();
 
         slot0.kI = gains.getI() / measurements.getGearRatio();
@@ -223,6 +251,16 @@ public class MarinersTalonFX extends MarinersController {
 
         StatusCode error = motor.getConfigurator().apply(slot0);
         reportError("Error setting PIDF gains", error);
+    }
+
+    protected void setControl(ControlMode controlMode, double setpoint) {
+        ControlRequest request = switch (controlMode) {
+            case ProfiledVelocity -> velocityRequest.withVelocity(setpoint);
+            case ProfiledPosition -> positionRequest.withPosition(setpoint);
+            default -> throw new IllegalArgumentException("Motion Magic can't run in " + controlMode + " mode");
+        };
+
+        reportError("Error setting Motion Magic target", motor.setControl(request));
     }
 
     @Override
@@ -336,6 +374,7 @@ public class MarinersTalonFX extends MarinersController {
         if(error != StatusCode.OK) super.reportError(message, error.name());
         else super.clearError(message);
     }
+    
 
     @Override
     protected void setOutput(double motorOutput, ControlMode controlMode, double feedForward) {
