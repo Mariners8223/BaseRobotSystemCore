@@ -14,10 +14,10 @@ Then update these, in this order:
 | Robot size and gyro ID | `DriveBaseConstants.java` |
 | Swerve motor IDs, encoder offsets, gear ratios, gains, max speed | `DevBotConstants.java` |
 | Camera names and positions | `CameraConstants` in `VisionConstants.java` |
-| CAN port, if it isn't `CAN_S0` | `CanConfig.java` |
+| CAN bus of the CTRE devices, if they are on a CANivore | `CanConfig.java` |
 | Elastic dashboard | `src/main/deploy/ElasticLayout.json` |
 
-Field positions: 0,0 is the center of the field, and +X points at the blue wall. Convert positions measured
-from the blue corner with `FieldConstants.fromBlueCorner`.
+Field positions: 0,0 is the corner of the blue wall, and +X points at the red wall. In the 2027 version of this code
+it is the center of the field, so positions can't be copied between them without converting.
 
 Next: [the first run on the real robot](first-robot-run.md).

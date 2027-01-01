@@ -4,7 +4,7 @@ import static frc.robot.subsystems.ExampleFlywheel.FlywheelConstants.*;
 
 import frc.util.MarinersController.MarinersController.ControlMode;
 import frc.util.MarinersController.MarinersSimMotor;
-import org.wpilib.math.system.DCMotor;
+import edu.wpi.first.math.system.plant.DCMotor;
 
 class FlywheelIOSim implements FlywheelIO {
     // the simulated motor needs kV and kA in radians

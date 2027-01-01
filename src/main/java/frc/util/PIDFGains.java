@@ -1,8 +1,8 @@
 package frc.util;
 
-import org.wpilib.math.controller.PIDController;
-import org.wpilib.math.controller.ProfiledPIDController;
-import org.wpilib.math.trajectory.TrapezoidProfile;
+import edu.wpi.first.math.controller.PIDController;
+import edu.wpi.first.math.controller.ProfiledPIDController;
+import edu.wpi.first.math.trajectory.TrapezoidProfile;
 import java.util.Objects;
 
 public class PIDFGains {
@@ -119,7 +119,7 @@ public class PIDFGains {
       this._kD = kD;
       this._ffGains = ffGains;
       this._tolerance = 0;
-      this._iZone = 0;
+      this._iZone = Double.POSITIVE_INFINITY; // no limit. 0 would turn the integral off
       this._Period = 0.02;
       this._maxVelocity = limits[0];
       this._maxAcceleration = limits[1];
@@ -177,8 +177,7 @@ public class PIDFGains {
 
     /** @return the same gains, with the P, I and D of the controller (they change while tuning) */
     public PIDFGains withPID(PIDController controller) {
-      return new PIDFGains(controller.getP(), controller.getI(), controller.getD(),
-        _ffGains, _tolerance, _iZone, _Period, _maxVelocity, _maxAcceleration);
+      return withPID(controller.getP(), controller.getI(), controller.getD());
     }
 
     public PIDController createPIDController() {

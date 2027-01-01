@@ -5,6 +5,8 @@ new wiring, or a change in the motor library. **A person does this, not an agent
 
 ## Before enabling
 - [ ] `.\gradlew build` passes
+- [ ] The roboRIO has the 2026 image, and the driver station is the 2026 version
+- [ ] A USB drive (FAT32) is in the roboRIO. Without one there is no log file
 - [ ] Wheels off the ground, nobody touching the robot, one person ready to disable
 - [ ] Every CAN device shows up in Phoenix Tuner, with the IDs from `DevBotConstants` and `DriveBaseConstants`
 - [ ] No errors in the driver station
@@ -19,6 +21,7 @@ new wiring, or a change in the motor library. **A person does this, not an agent
 - [ ] Stick a little forward: all wheels point forward and spin in the same direction
 - [ ] Stick left, then turn: the wheels go to the right angle without shaking
 - [ ] Let go of the sticks: the wheels stop. Disable: everything stops
+- [ ] Driving is at full speed with R2 released, and slows down while you press it
 
 ## On the ground, slowly
 - [ ] Press Options while the robot faces away from the driver

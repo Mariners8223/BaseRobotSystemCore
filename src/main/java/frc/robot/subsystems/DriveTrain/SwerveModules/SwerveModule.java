@@ -1,10 +1,10 @@
 package frc.robot.subsystems.DriveTrain.SwerveModules;
 
-import org.wpilib.math.geometry.Rotation2d;
-import org.wpilib.math.kinematics.SwerveModulePosition;
-import org.wpilib.math.kinematics.SwerveModuleVelocity;
-import org.wpilib.units.measure.Voltage;
-import org.wpilib.framework.RobotBase;
+import edu.wpi.first.math.geometry.Rotation2d;
+import edu.wpi.first.math.kinematics.SwerveModulePosition;
+import edu.wpi.first.math.kinematics.SwerveModuleState;
+import edu.wpi.first.units.measure.Voltage;
+import edu.wpi.first.wpilibj.RobotBase;
 import frc.robot.Constants;
 
 import org.littletonrobotics.junction.Logger;
@@ -46,31 +46,33 @@ public class SwerveModule {
         return new SwerveModulePosition(inputs.drivePositionMeters, inputs.currentState.angle);
     }
 
-    public SwerveModuleVelocity run(SwerveModuleVelocity targetState) {
-        targetState = targetState.optimize(inputs.currentState.angle).cosineScale(inputs.currentState.angle);
+    /** @return the state that was sent to the motors. It is the same object, because optimize() changes it */
+    public SwerveModuleState run(SwerveModuleState targetState) {
+        targetState.optimize(inputs.currentState.angle);
+        targetState.cosineScale(inputs.currentState.angle);
 
-        io.setDriveMotorReference(targetState.velocity);
+        io.setDriveMotorReference(targetState.speedMetersPerSecond);
         io.setSteerMotorReference(targetState.angle.getRotations());
 
         return targetState;
     }
 
-    public SwerveModuleVelocity run(SwerveModuleVelocity targetState, double acceleration) {
-        double inputtedVelocity = targetState.velocity;
+    public SwerveModuleState run(SwerveModuleState targetState, double acceleration) {
+        double inputtedVelocity = targetState.speedMetersPerSecond;
 
-        targetState = targetState.optimize(inputs.currentState.angle);
+        targetState.optimize(inputs.currentState.angle);
 
         //checks if the speed was flipped
-        if(Math.signum(inputtedVelocity) != Math.signum(targetState.velocity)){
+        if(Math.signum(inputtedVelocity) != Math.signum(targetState.speedMetersPerSecond)){
             acceleration = -acceleration;
         }
 
         double cosineValue = targetState.angle.minus(inputs.currentState.angle).getCos();
 
-        targetState.velocity *= cosineValue;
+        targetState.speedMetersPerSecond *= cosineValue;
         acceleration *= cosineValue;
 
-        io.setDriveMotorReference(targetState.velocity, acceleration);
+        io.setDriveMotorReference(targetState.speedMetersPerSecond, acceleration);
         io.setSteerMotorReference(targetState.angle.getRotations());
 
         return targetState;
@@ -86,7 +88,7 @@ public class SwerveModule {
         io.setSteerMotorVoltage(voltage.baseUnitMagnitude());
     }
 
-    public SwerveModuleVelocity getCurrentState() {
+    public SwerveModuleState getCurrentState() {
         return inputs.currentState;
     }
 

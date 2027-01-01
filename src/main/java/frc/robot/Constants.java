@@ -4,10 +4,8 @@
 
 package frc.robot;
 
-import org.wpilib.math.geometry.Pose2d;
-import org.wpilib.math.geometry.Rotation2d;
-import org.wpilib.units.Measure;
-import org.wpilib.units.Unit;
+import edu.wpi.first.units.Measure;
+import edu.wpi.first.units.Unit;
 
 /**
  * The Constants class provides a convenient place for teams to hold robot-wide numerical or boolean
@@ -29,23 +27,12 @@ public final class Constants {
         return Math.abs(unit1.baseUnitMagnitude() - unit2.baseUnitMagnitude()) <= tolerance.baseUnitMagnitude();
     }
     public static class FieldConstants{
-        /** the size of the field, in meters. Update every season (these are the 2026 values) */
+        /**
+         * the size of the field, in meters. Update every season (these are the 2026 values)
+         * 0,0 is the corner of the blue wall and +X points at the red wall
+         */
         public static final double FIELD_LENGTH = 16.541;
         public static final double FIELD_WIDTH = 8.069;
-
-        /**
-         * Since 2027, 0,0 is the center of the field, +X points at the blue wall and +Y is to the left of it.
-         * Until 2026, 0,0 was the corner of the blue wall and +X pointed at the red wall.
-         *
-         * @param x the x of the pose in the coordinates of 2026
-         * @param y the y of the pose in the coordinates of 2026
-         * @param rotation the rotation of the pose in the coordinates of 2026
-         * @return the same place on the field, in the coordinates of 2027
-         */
-        public static Pose2d fromBlueCorner(double x, double y, Rotation2d rotation) {
-            return new Pose2d(FIELD_LENGTH / 2 - x, FIELD_WIDTH / 2 - y, rotation.plus(Rotation2d.PI));
-        }
-
     }
 
 }

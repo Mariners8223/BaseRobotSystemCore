@@ -1,8 +1,8 @@
 package frc.util.FastGyros;
 
-import org.wpilib.math.geometry.Rotation2d;
-import org.wpilib.math.geometry.Twist2d;
-import org.wpilib.math.kinematics.ChassisVelocities;
+import edu.wpi.first.math.geometry.Rotation2d;
+import edu.wpi.first.math.geometry.Twist2d;
+import edu.wpi.first.math.kinematics.ChassisSpeeds;
 import org.littletonrobotics.junction.LoggedRobot;
 
 import java.util.function.Supplier;
@@ -10,12 +10,12 @@ import java.util.function.Supplier;
 public class SimGyroIO extends GyroIO{
 
     private final Supplier<Twist2d> twistSupplier;
-    private final Supplier<ChassisVelocities> chassisSpeedsSupplier;
+    private final Supplier<ChassisSpeeds> chassisSpeedsSupplier;
 
     private double prevVelocityX = 0;
     private double prevVelocityY = 0;
 
-    public SimGyroIO(Supplier<Twist2d> twistSupplier, Supplier<ChassisVelocities> chassisSpeedsSupplier) {
+    public SimGyroIO(Supplier<Twist2d> twistSupplier, Supplier<ChassisSpeeds> chassisSpeedsSupplier) {
         this.twistSupplier = twistSupplier;
         this.chassisSpeedsSupplier = chassisSpeedsSupplier;
     }
@@ -23,16 +23,16 @@ public class SimGyroIO extends GyroIO{
     @Override
     public void updateInputs() {
         Twist2d twist = twistSupplier.get();
-        ChassisVelocities chassisSpeeds = chassisSpeedsSupplier.get();
+        ChassisSpeeds chassisSpeeds = chassisSpeedsSupplier.get();
 
         inputs.angle = Rotation2d.fromRadians(twist.dtheta + inputs.angle.getRadians());
         inputs.yaw = -inputs.angle.getDegrees();
 
-        inputs.accelerationX = (chassisSpeeds.vx - prevVelocityX) / LoggedRobot.defaultPeriodSecs;
-        inputs.accelerationY = (chassisSpeeds.vy - prevVelocityY) / LoggedRobot.defaultPeriodSecs;
+        inputs.accelerationX = (chassisSpeeds.vxMetersPerSecond - prevVelocityX) / LoggedRobot.defaultPeriodSecs;
+        inputs.accelerationY = (chassisSpeeds.vyMetersPerSecond - prevVelocityY) / LoggedRobot.defaultPeriodSecs;
 
-        prevVelocityX = chassisSpeeds.vx;
-        prevVelocityY = chassisSpeeds.vy;
+        prevVelocityX = chassisSpeeds.vxMetersPerSecond;
+        prevVelocityY = chassisSpeeds.vyMetersPerSecond;
 
         // GyroIO promises degrees per second, right positive
         inputs.yawRate = -Math.toDegrees(twist.dtheta / LoggedRobot.defaultPeriodSecs);

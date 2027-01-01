@@ -1,11 +1,11 @@
 package frc.robot.subsystems.Vision;
 
-import org.wpilib.fields.Field;
+import edu.wpi.first.apriltag.AprilTagFieldLayout;
 //fix: PREVIOUS VERSION (before the fix):
 //    import edu.wpi.first.math.geometry.Pose2d;
-import org.wpilib.math.geometry.Rotation2d;
-import org.wpilib.units.Units;
-import org.wpilib.system.RobotController;
+import edu.wpi.first.math.geometry.Rotation2d;
+import edu.wpi.first.units.Units;
+import edu.wpi.first.wpilibj.RobotController;
 import org.photonvision.EstimatedRobotPose;
 import org.photonvision.PhotonCamera;
 import org.photonvision.PhotonPoseEstimator;
@@ -40,7 +40,7 @@ public class VisionIOPhoton implements VisionIO {
 
     //fix: PREVIOUS VERSION (before the fix):
     //    public VisionIOPhoton(CameraConstants cameraConstants, AprilTagFieldLayout fieldLayout, Supplier<Pose2d> referencePoseSupplier) {
-    public VisionIOPhoton(CameraConstants cameraConstants, Field fieldLayout) {
+    public VisionIOPhoton(CameraConstants cameraConstants, AprilTagFieldLayout fieldLayout) {
         camera = new PhotonCamera(cameraConstants.cameraName);
 
         //fix: PREVIOUS VERSION (before the fix):

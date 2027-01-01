@@ -7,9 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import frc.SimTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.CommandScheduler;
-import org.wpilib.command2.sysid.SysIdRoutine.Direction;
+import edu.wpi.first.wpilibj2.command.Command;
+import edu.wpi.first.wpilibj2.command.CommandScheduler;
+import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine.Direction;
 
 class FlywheelTest extends SimTest {
     private Flywheel flywheel;
@@ -38,7 +38,7 @@ class FlywheelTest extends SimTest {
 
     @Test
     void sysIdMovesTheMotor() {
-        CommandScheduler.getInstance().schedule(flywheel.sysIdDynamic(Direction.REVERSE));
+        CommandScheduler.getInstance().schedule(flywheel.sysIdDynamic(Direction.kReverse));
         step(1);
 
         assertTrue(flywheel.getVelocity() < -10, "velocity: " + flywheel.getVelocity());

@@ -22,4 +22,5 @@ Delete a line when it is done.
 - Measure `POINTING_OUT_CAMERA` on the robot: its comment says it points backwards, but its yaw is 0.
 - Spark control on the motor was never tested on a real Spark.
 - There is no autonomous command or chooser yet.
-- PhotonVision and PathPlanner need their 2027 libraries. Until then the cameras don't work.
+- PhotonVision and PathPlanner compile, but `RobotContainer` doesn't create `Vision` or call `PathPlannerDrive.configure`.
+  Until then the cameras and paths don't work.

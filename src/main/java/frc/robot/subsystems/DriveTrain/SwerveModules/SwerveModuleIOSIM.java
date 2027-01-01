@@ -1,8 +1,8 @@
 package frc.robot.subsystems.DriveTrain.SwerveModules;
 
-import org.wpilib.math.geometry.Rotation2d;
-import org.wpilib.math.system.DCMotor;
-import org.wpilib.driverstation.DriverStationErrors;
+import edu.wpi.first.math.geometry.Rotation2d;
+import edu.wpi.first.math.system.plant.DCMotor;
+import edu.wpi.first.wpilibj.DriverStation;
 import frc.util.MarinersController.MarinersController;
 import frc.util.MarinersController.MarinersSimMotor;
 import frc.util.PIDFGains;
@@ -58,7 +58,7 @@ public class SwerveModuleIOSIM extends SwerveModuleIO {
 
     @Override
     public void updateInputs(SwerveModuleIOInputsAutoLogged inputs) {
-        inputs.currentState.velocity = driveMotor.getVelocity();
+        inputs.currentState.speedMetersPerSecond = driveMotor.getVelocity();
 
         inputs.currentState.angle = Rotation2d.fromRotations(steerMotor.getPosition());
 
@@ -92,7 +92,7 @@ public class SwerveModuleIOSIM extends SwerveModuleIO {
 
     @Override
     public void setIdleMode(boolean isBrakeMode) {
-        DriverStationErrors.reportWarning("dummy this is a simulation", false);
+        DriverStation.reportWarning("dummy this is a simulation", false);
     }
 
     @Override

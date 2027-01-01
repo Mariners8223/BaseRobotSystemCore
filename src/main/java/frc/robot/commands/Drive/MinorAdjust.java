@@ -4,9 +4,9 @@
 
 package frc.robot.commands.Drive;
 
-import org.wpilib.math.geometry.Rotation2d;
-import org.wpilib.math.kinematics.ChassisVelocities;
-import org.wpilib.command2.Command;
+import edu.wpi.first.math.geometry.Rotation2d;
+import edu.wpi.first.math.kinematics.ChassisSpeeds;
+import edu.wpi.first.wpilibj2.command.Command;
 import frc.robot.Robot;
 import frc.robot.subsystems.DriveTrain.DriveBase;
 
@@ -57,10 +57,10 @@ public class MinorAdjust extends Command {
   public void execute() {
     // uses the field heading. The raw gyro is never reset, so it has an unknown offset from the field
     Rotation2d gyroAngle = driveBase.getHeading();
-    if(Robot.isBlueAlliance()) gyroAngle = gyroAngle.plus(Rotation2d.PI); // since 2027 +X points at the blue wall
+    if(Robot.isRedAlliance()) gyroAngle = gyroAngle.plus(Rotation2d.kPi); // +X points at the red wall, away from blue drivers
 
-    ChassisVelocities fieldRelative = new ChassisVelocities(direction.getVX(), direction.getVY(), 0);
-    ChassisVelocities robotRelative = fieldRelative.toRobotRelative(gyroAngle);
+    ChassisSpeeds fieldRelative = new ChassisSpeeds(direction.getVX(), direction.getVY(), 0);
+    ChassisSpeeds robotRelative = ChassisSpeeds.fromFieldRelativeSpeeds(fieldRelative, gyroAngle);
 
     driveBase.drive(robotRelative);
   }
@@ -68,7 +68,7 @@ public class MinorAdjust extends Command {
   // Called once the command ends or is interrupted.
   @Override
   public void end(boolean interrupted) {
-    driveBase.drive(new ChassisVelocities());
+    driveBase.drive(new ChassisSpeeds());
   }
 
   // Returns true when the command should end.

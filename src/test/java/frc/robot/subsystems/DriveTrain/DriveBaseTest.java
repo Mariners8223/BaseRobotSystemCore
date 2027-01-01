@@ -5,14 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import frc.SimTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.wpilib.command2.CommandScheduler;
-import org.wpilib.command2.Commands;
-import org.wpilib.hardware.hal.AllianceStationID;
-import org.wpilib.math.geometry.Pose2d;
-import org.wpilib.math.geometry.Rotation2d;
-import org.wpilib.math.kinematics.ChassisVelocities;
-import org.wpilib.math.linalg.VecBuilder;
-import org.wpilib.system.Timer;
+import edu.wpi.first.wpilibj2.command.CommandScheduler;
+import edu.wpi.first.wpilibj2.command.Commands;
+import edu.wpi.first.hal.AllianceStationID;
+import edu.wpi.first.math.geometry.Pose2d;
+import edu.wpi.first.math.geometry.Rotation2d;
+import edu.wpi.first.math.kinematics.ChassisSpeeds;
+import edu.wpi.first.math.VecBuilder;
+import edu.wpi.first.wpilibj.Timer;
 
 class DriveBaseTest extends SimTest {
     private DriveBase driveBase;
@@ -25,7 +25,7 @@ class DriveBaseTest extends SimTest {
     /** drives at robot relative speeds until another command takes over */
     private void drive(double vx, double vy, double omega) {
         CommandScheduler.getInstance().schedule(
-                Commands.run(() -> driveBase.drive(new ChassisVelocities(vx, vy, omega)), driveBase));
+                Commands.run(() -> driveBase.drive(new ChassisSpeeds(vx, vy, omega)), driveBase));
     }
 
     @Test
@@ -63,7 +63,7 @@ class DriveBaseTest extends SimTest {
         drive(1, 0, 0);
         step(1);
 
-        driveBase.reset(new Pose2d(5, -2, Rotation2d.ZERO));
+        driveBase.reset(new Pose2d(5, -2, Rotation2d.kZero));
         step(0.1);
 
         assertEquals(5.1, driveBase.getPose().getX(), 0.05);
@@ -84,11 +84,11 @@ class DriveBaseTest extends SimTest {
     @Test
     void startsFacingAwayFromTheDriver() {
         step(0.1);
-        assertEquals(0, driveBase.getHeading().getDegrees(), 0.1, "red looks at the blue wall, +X");
+        assertEquals(0, driveBase.getHeading().getDegrees(), 0.1, "blue looks at the red wall, +X");
 
-        setAlliance(AllianceStationID.BLUE_1);
+        setAlliance(AllianceStationID.Red1);
         step(0.1);
-        assertEquals(180, Math.abs(driveBase.getHeading().getDegrees()), 0.1, "blue looks at the red wall, -X");
+        assertEquals(180, Math.abs(driveBase.getHeading().getDegrees()), 0.1, "red looks at the blue wall, -X");
     }
 
     @Test
@@ -96,7 +96,7 @@ class DriveBaseTest extends SimTest {
         step(0.1);
         driveBase.reset(new Pose2d(1, 2, Rotation2d.fromDegrees(30)));
 
-        setAlliance(AllianceStationID.BLUE_1);
+        setAlliance(AllianceStationID.Red1);
         step(0.1);
 
         assertEquals(30, driveBase.getHeading().getDegrees(), 0.1);
@@ -104,12 +104,12 @@ class DriveBaseTest extends SimTest {
 
     @Test
     void resetDirectionFollowsALaterAllianceChange() {
-        setAlliance(AllianceStationID.UNKNOWN);
+        setAlliance(AllianceStationID.Unknown);
         step(0.1);
         CommandScheduler.getInstance().schedule(driveBase.resetOnlyDirection());
         step(0.1);
 
-        setAlliance(AllianceStationID.BLUE_1);
+        setAlliance(AllianceStationID.Red1);
         step(0.1);
 
         assertEquals(180, Math.abs(driveBase.getHeading().getDegrees()), 0.1);
@@ -123,7 +123,7 @@ class DriveBaseTest extends SimTest {
         step(0.1);
         double heading = driveBase.getHeading().getDegrees();
 
-        setAlliance(AllianceStationID.BLUE_1);
+        setAlliance(AllianceStationID.Red1);
         step(0.1);
 
         assertEquals(heading, driveBase.getHeading().getDegrees(), 0.1);

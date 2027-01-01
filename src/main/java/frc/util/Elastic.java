@@ -5,20 +5,20 @@
 
 package frc.util;
 
-import org.wpilib.networktables.NetworkTableInstance;
-import org.wpilib.networktables.PubSubOption;
-import org.wpilib.networktables.StringPublisher;
-import org.wpilib.networktables.StringTopic;
+import edu.wpi.first.networktables.NetworkTableInstance;
+import edu.wpi.first.networktables.PubSubOption;
+import edu.wpi.first.networktables.StringPublisher;
+import edu.wpi.first.networktables.StringTopic;
 
 public final class Elastic {
   private static final StringTopic notificationTopic =
       NetworkTableInstance.getDefault().getStringTopic("/Elastic/RobotNotifications");
   private static final StringPublisher notificationPublisher =
-      notificationTopic.publish(PubSubOption.SEND_ALL, PubSubOption.KEEP_DUPLICATES);
+      notificationTopic.publish(PubSubOption.sendAll(true), PubSubOption.keepDuplicates(true));
   private static final StringTopic selectedTabTopic =
       NetworkTableInstance.getDefault().getStringTopic("/Elastic/SelectedTab");
   private static final StringPublisher selectedTabPublisher =
-      selectedTabTopic.publish(PubSubOption.KEEP_DUPLICATES);
+      selectedTabTopic.publish(PubSubOption.keepDuplicates(true));
 
   /**
    * Sends an notification to the Elastic dashboard. The notification is serialized as a JSON string
@@ -360,7 +360,7 @@ public final class Elastic {
       return this;
     }
 
-    /** WPILib 2027 no longer includes Jackson, so the JSON is written by hand */
+    /** written by hand, because WPILib 2027 no longer includes Jackson and this way both years use the same code */
     private String toJson() {
       return "{\"level\":"
           + quote(level.name())

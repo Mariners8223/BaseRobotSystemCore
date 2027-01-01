@@ -17,7 +17,7 @@ and in log replay, where the inputs come from a match we already played.
 
 ## Steps
 1. Copy the folder and rename everything. The class `XInputsAutoLogged` is generated when you compile.
-2. Set the constants. Check that no other device on the same CAN port uses the ID. The drive IDs are in
+2. Set the constants. Check that no other device on the same CAN bus uses the ID. The drive IDs are in
    `DevBotConstants`, and the gyro is in `DriveBaseConstants`.
 3. In `XIO`, keep only the inputs and actions this mechanism needs. Give the methods empty defaults, because
    replay uses `new XIO() {}`.
@@ -59,7 +59,7 @@ simulation and pass it to the motor with `new MarinersSimMotor(name, new ArmSim(
 ```java
 class ArmSim extends DCMotorSim {
     ArmSim() { // the simulation needs kV and kA in radians
-        super(Models.angularPositionFromSysId(KV / (2 * Math.PI), KA / (2 * Math.PI)),
+        super(LinearSystemId.createDCMotorSystem(KV / (2 * Math.PI), KA / (2 * Math.PI)),
                 DCMotor.getKrakenX60(1).withReduction(GEAR_RATIO));
     }
 

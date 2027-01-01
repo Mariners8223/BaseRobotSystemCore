@@ -1,14 +1,15 @@
 package frc.robot.subsystems.transfer;
 
+import edu.wpi.first.wpilibj.RobotBase;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 
 /** The transfer and funnel: move balls from the intake to the kicker. Always run together. */
 public class TransferSubsystem extends SubsystemBase {
     private final TransferIO io;
 
-    /** Creates the transfer with the real hardware. */
+    /** Creates the transfer, with the real hardware only on the real robot. */
     public TransferSubsystem() {
-        io = new TransferIOReal();
+        io = RobotBase.isReal() ? new TransferIOReal() : new TransferIO() {};
     }
 
     /**

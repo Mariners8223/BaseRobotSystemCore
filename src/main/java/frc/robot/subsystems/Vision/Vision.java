@@ -12,20 +12,21 @@ import java.util.function.DoubleSupplier;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-import org.wpilib.math.linalg.Matrix;
-import org.wpilib.math.linalg.VecBuilder;
-import org.wpilib.math.geometry.Translation3d;
-import org.wpilib.math.numbers.N1;
-import org.wpilib.math.numbers.N3;
-import org.wpilib.util.Alert;
-import org.wpilib.system.Timer;
-import org.wpilib.telemetry.Telemetry;
+import edu.wpi.first.math.Matrix;
+import edu.wpi.first.math.VecBuilder;
+import edu.wpi.first.math.geometry.Translation3d;
+import edu.wpi.first.math.numbers.N1;
+import edu.wpi.first.math.numbers.N3;
+import edu.wpi.first.wpilibj.Alert;
+import edu.wpi.first.wpilibj.Alert.AlertType;
+import edu.wpi.first.wpilibj.Timer;
+import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 
 import org.littletonrobotics.junction.Logger;
 
-import org.wpilib.math.geometry.Pose2d;
-import org.wpilib.math.geometry.Pose3d;
-import org.wpilib.command2.SubsystemBase;
+import edu.wpi.first.math.geometry.Pose2d;
+import edu.wpi.first.math.geometry.Pose3d;
+import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.Constants;
 import frc.robot.Constants.RobotType;
 import frc.robot.subsystems.Vision.VisionConstants.CameraConstants;
@@ -60,8 +61,8 @@ public class Vision extends SubsystemBase {
      * Creates a new Vision.
      *
      * @param cameraFactory            creates the IO of every camera (not used in replay). It is given from outside so that
-     *                                 this class doesn't need PhotonLib, which has no release for WPILib 2027.1-1 yet.
-     *                                 With PhotonLib: c -> new VisionIOPhoton(c, VisionConstants.FIELD_LAYOUT)
+     *                                 tests can use a fake camera.
+     *                                 With PhotonVision: c -> new VisionIOPhoton(c, VisionConstants.FIELD_LAYOUT)
      * @param poseConsumer             where accepted measurements go (DriveBase::addVisionMeasurement)
      * @param robotPoseSupplier        the fused robot pose (DriveBase::getPose), its heading is used for single-tag solves
      * @param yawRateDegPerSecSupplier the robot yaw rate in deg/s (sign doesn't matter)
@@ -83,7 +84,7 @@ public class Vision extends SubsystemBase {
             if(Constants.ROBOT_TYPE != RobotType.REPLAY) cameras[i] = new VisionCamera(cameraFactory.apply(constants[i]), constants[i].cameraName, constants[i]);
             else cameras[i] = new VisionCamera(constants[i]);
 
-            disconnectedAlerts.put(cameras[i], new Alert(cameras[i].cameraName + " Disconnected", Alert.Level.MEDIUM));
+            disconnectedAlerts.put(cameras[i], new Alert(cameras[i].cameraName + " Disconnected", AlertType.kWarning));
         }
 
         this.poseConsumer = poseConsumer;
@@ -118,7 +119,7 @@ public class Vision extends SubsystemBase {
             camera.update();
             camera.log();
 
-            Telemetry.log(camera.cameraName + " is connected", camera.inputs.isConnected);
+            SmartDashboard.putBoolean(camera.cameraName + " is connected", camera.inputs.isConnected);
             disconnectedAlerts.get(camera).set(!camera.inputs.isConnected);
 
             // For logging purposes
@@ -248,9 +249,9 @@ public class Vision extends SubsystemBase {
         // a pose that isn't a number would break the pose estimator for the rest of the match
         if (!Double.isFinite(poseX + poseY + poseZ + pose.getRotation().getZ())) return false;
 
-        // 0,0 is the center of the field since 2027
-        if (Math.abs(poseX) > VisionConstants.FIELD_LAYOUT.getFieldLength() / 2) return false;
-        if (Math.abs(poseY) > VisionConstants.FIELD_LAYOUT.getFieldWidth() / 2) return false;
+        // 0,0 is the corner of the blue wall
+        if (poseX < 0 || poseX > VisionConstants.FIELD_LAYOUT.getFieldLength()) return false;
+        if (poseY < 0 || poseY > VisionConstants.FIELD_LAYOUT.getFieldWidth()) return false;
 
         // a frame with a single tag always has z = 0, so its height means nothing
         if (estimationType == VisionIO.EstimationType.MULTIPLE_TARGETS)

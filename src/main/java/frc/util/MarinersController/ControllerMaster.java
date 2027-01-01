@@ -1,7 +1,7 @@
 package frc.util.MarinersController;
 
-import org.wpilib.command2.SubsystemBase;
-import org.wpilib.system.Notifier;
+import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import edu.wpi.first.wpilibj.Notifier;
 
 import java.util.EnumMap;
 import java.util.List;
@@ -16,7 +16,7 @@ public class ControllerMaster extends SubsystemBase {
 
     private static ControllerMaster instance;
 
-    /** the frequency of controllers that calculate the pid on the robot controller (Systemcore) */
+    /** the frequency of controllers that calculate the pid on the robot controller (roboRIO) */
     public static final double ON_RIO_CONTROLLER_HZ = 100;
 
     /** the frequency of controllers that calculate the pid on the motor controller */

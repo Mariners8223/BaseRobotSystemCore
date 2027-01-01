@@ -1,13 +1,13 @@
 package frc.util.FastGyros;
 
 import com.ctre.phoenix6.BaseStatusSignal;
+import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.hardware.Pigeon2;
-import org.wpilib.math.geometry.Rotation2d;
-import org.wpilib.units.measure.Angle;
-import org.wpilib.units.measure.AngularVelocity;
-import org.wpilib.hardware.bus.CANPort;
-import org.wpilib.units.measure.LinearAcceleration;
+import edu.wpi.first.math.geometry.Rotation2d;
+import edu.wpi.first.units.measure.Angle;
+import edu.wpi.first.units.measure.AngularVelocity;
+import edu.wpi.first.units.measure.LinearAcceleration;
 import frc.util.CanConfig;
 
 public class PigeonIO extends GyroIO{
@@ -28,22 +28,22 @@ public class PigeonIO extends GyroIO{
 
 
     public PigeonIO(int canID) {
-        this(CanConfig.DEFAULT_PORT, canID);
+        this(CanConfig.DEFAULT_BUS, canID);
     }
 
     /**
-     * @param canPort the Systemcore CAN port the pigeon is wired to
+     * @param canBus the CAN bus the pigeon is wired to (the roboRIO or a CANivore)
      * @param canID the id of the pigeon
      */
-    public PigeonIO(CANPort canPort, int canID) {
-        pigeon = new Pigeon2(canID, CanConfig.ctreBus(canPort));
+    public PigeonIO(CANBus canBus, int canID) {
+        pigeon = new Pigeon2(canID, canBus);
 
         yaw = pigeon.getYaw();
         pitch = pigeon.getPitch();
         roll = pigeon.getRoll();
         accelerationX = pigeon.getAccelerationX();
         accelerationY = pigeon.getAccelerationY();
-        yawRate = pigeon.getAngularVelocityZProj(); // the World signals are slow by default since Phoenix 2027, Proj replaces them
+        yawRate = pigeon.getAngularVelocityZWorld();
 
         // twice the speed of the robot loop, so the heading is at most 10 ms old
         yaw.setUpdateFrequency(100);

@@ -4,14 +4,14 @@ import com.ctre.phoenix6.configs.CANcoderConfiguration;
 import com.ctre.phoenix6.hardware.CANcoder;
 import com.ctre.phoenix6.signals.*;
 import frc.util.CanConfig;
-import org.wpilib.math.kinematics.SwerveModuleVelocity;
-import org.wpilib.hardware.rotation.DutyCycleEncoder;
+import edu.wpi.first.math.kinematics.SwerveModuleState;
+import edu.wpi.first.wpilibj.DutyCycleEncoder;
 import org.littletonrobotics.junction.AutoLog;
 
 public abstract class SwerveModuleIO{
     @AutoLog
     static class SwerveModuleIOInputs {
-        public SwerveModuleVelocity currentState = new SwerveModuleVelocity();
+        public SwerveModuleState currentState = new SwerveModuleState();
 
         public double drivePositionMeters = 0.0;
 
@@ -93,7 +93,7 @@ public abstract class SwerveModuleIO{
      * @return the configured CANCoder
      */
     protected CANcoder configCANCoder(int absEncoderID, double absoluteEncoderZeroOffset, int updateRate) {
-        CANcoder canCoder = new CANcoder(absEncoderID, CanConfig.ctreBus(CanConfig.DEFAULT_PORT));
+        CANcoder canCoder = new CANcoder(absEncoderID, CanConfig.DEFAULT_BUS);
 
         CANcoderConfiguration config = new CANcoderConfiguration();
         canCoder.getConfigurator().apply(config);

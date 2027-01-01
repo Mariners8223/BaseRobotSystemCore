@@ -3,7 +3,6 @@ package frc.util.MarinersController;
 import com.revrobotics.*;
 import com.revrobotics.spark.ClosedLoopSlot;
 import com.revrobotics.spark.SparkBase;
-import com.revrobotics.spark.SparkExtended;
 import com.revrobotics.spark.SparkFlex;
 import com.revrobotics.spark.SparkLowLevel;
 import com.revrobotics.spark.SparkMax;
@@ -13,15 +12,13 @@ import com.revrobotics.spark.config.AbsoluteEncoderConfig;
 import com.revrobotics.spark.config.ClosedLoopConfig;
 import com.revrobotics.spark.config.ExternalEncoderConfig;
 import com.revrobotics.spark.config.SignalsConfig;
-import com.revrobotics.spark.config.SparkExtendedConfig;
+import com.revrobotics.spark.config.SparkBaseConfig;
 import com.revrobotics.spark.config.SparkFlexConfig;
 import com.revrobotics.spark.config.SparkMaxConfig;
 import com.revrobotics.spark.FeedbackSensor;
 import com.revrobotics.spark.config.SparkBaseConfig.IdleMode;
 
-import org.wpilib.hardware.bus.CANPort;
-import org.wpilib.math.trajectory.TrapezoidProfile;
-import frc.util.CanConfig;
+import edu.wpi.first.math.trajectory.TrapezoidProfile;
 import frc.util.PIDFGains;
 
 import java.util.function.Function;
@@ -29,6 +26,7 @@ import java.util.function.Function;
 /**
  * a class for spark motor controllers (for both spark max and spark flex)
  * this class is used for controlling spark motor controllers
+ * they can only be wired to the CAN bus of the roboRIO (not to a CANivore)
  * this class is a subclass of {@link MarinersController}
  * this does automatic error reporting to the driver station
  * and also built in logging in advantage kit
@@ -57,13 +55,13 @@ public class MarinersSparkBase extends MarinersController {
     /**
      * the motor controller object
      */
-    private final SparkExtended motor;
+    private final SparkBase motor;
 
     /**
      * the configuration for the motor controller
      * used for setting the motor controller's settings
      */
-    private final SparkExtendedConfig config;
+    private final SparkBaseConfig config;
 
     /**
      * the type of motor controller
@@ -86,8 +84,8 @@ public class MarinersSparkBase extends MarinersController {
 
         super.setMeasurements(
                 new MarinersMeasurements(
-                        () -> encoder.getPosition().get(),
-                        () -> encoder.getVelocity().get() / 60,
+                        encoder::getPosition,
+                        () -> encoder.getVelocity() / 60,
                         gearRatio
                 )
         );
@@ -129,21 +127,6 @@ public class MarinersSparkBase extends MarinersController {
      * @param name the name of the motor controller
      */
     public MarinersSparkBase(String name, ControllerLocation location, int id, boolean isBrushless, MotorType type) {
-        this(name, location, CanConfig.DEFAULT_PORT, id, isBrushless, type);
-    }
-
-    /**
-     * creates a new spark motor controller
-     * this will create a motor that can only be controlled by duty cycle or voltage
-     * until {@link #setPIDF(PIDFGains)} is called
-     * @param name the name of the motor controller
-     * @param location the location of the motor controller
-     * @param canPort the Systemcore CAN port the motor is wired to
-     * @param id the id of the motor controller
-     * @param isBrushless if the motor is brushless
-     * @param type the type of motor controller
-     */
-    public MarinersSparkBase(String name, ControllerLocation location, CANPort canPort, int id, boolean isBrushless, MotorType type) {
         super(name, location);
 
         this.type = type;
@@ -157,9 +140,9 @@ public class MarinersSparkBase extends MarinersController {
 
         motor = switch (type) {
             case SPARK_MAX ->
-                    new SparkMax(canPort, id, motorType);
+                    new SparkMax(id, motorType);
             case SPARK_FLEX ->
-                    new SparkFlex(canPort, id, motorType);
+                    new SparkFlex(id, motorType);
         };
 
         configSparkBase(motor);
@@ -290,12 +273,12 @@ public class MarinersSparkBase extends MarinersController {
 
         reportError("Error configuring motor with external encoder", error);
 
-        encoder.setPosition(absoluteEncoder.getPosition().get());
+        encoder.setPosition(absoluteEncoder.getPosition());
 
         super.setMeasurements(
                 new MarinersMeasurements(
-                        () -> encoder.getPosition().get(),
-                        () -> encoder.getVelocity().get() / 60,
+                        encoder::getPosition,
+                        () -> encoder.getVelocity() / 60,
                         gearRatio
                 )
         );
@@ -333,7 +316,7 @@ public class MarinersSparkBase extends MarinersController {
 
         super.setMeasurements(
                 new MarinersMeasurements(
-                        () -> encoder.getPosition().get(),
+                        encoder::getPosition,
                         gearRatio
                 )
         );
@@ -354,7 +337,7 @@ public class MarinersSparkBase extends MarinersController {
 
     /**
      * gets the absolute encoder for the motor controller
-     * (REVLib 2027 has no conversion factors, the gear ratio is only used in {@link MarinersMeasurements})
+     * (the conversion factors of REVLib aren't used, the gear ratio is only used in {@link MarinersMeasurements})
      * @param inverted if the encoder is inverted
      * @param zeroOffset the zero offset for the encoder
      * @return the absolute encoder for the motor controller
@@ -426,11 +409,11 @@ public class MarinersSparkBase extends MarinersController {
 
     @Override
     protected void updateInputs(MotorInputs inputs) {
-        inputs.currentOutput = motor.getOutputCurrent().get();
-        inputs.dutyCycle = motor.getAppliedOutput().get();
-        inputs.voltageInput = motor.getBusVoltage().get();
+        inputs.currentOutput = motor.getOutputCurrent();
+        inputs.dutyCycle = motor.getAppliedOutput();
+        inputs.voltageInput = motor.getBusVoltage();
         inputs.voltageOutput = inputs.dutyCycle * inputs.voltageInput;
-        inputs.temperature = motor.getMotorTemperature().get();
+        inputs.temperature = motor.getMotorTemperature();
         inputs.currentDraw = ((inputs.currentOutput * Math.abs(inputs.voltageOutput) + ENERGY_LOSS_WATTS) / inputs.voltageInput);
         inputs.powerOutput = inputs.voltageOutput * inputs.currentOutput;
         inputs.powerDraw = inputs.voltageInput * inputs.currentDraw;
@@ -445,9 +428,6 @@ public class MarinersSparkBase extends MarinersController {
         }
 
         MarinersSparkBase base = (MarinersSparkBase)master;
-
-        if (base.getMotor().getCanPort() != motor.getCanPort())
-            throw new IllegalArgumentException("a follower has to be on the same CAN port as the motor it follows");
 
         config.follow(base.getMotor(), invert);
 
@@ -533,14 +513,14 @@ public class MarinersSparkBase extends MarinersController {
 
     @Override
     protected void setOutput(double output, ControlMode controlMode, double feedForward) {
-        SparkLowLevel.ControlType controlType = switch (controlMode){
-            case Voltage -> SparkLowLevel.ControlType.kVoltage;
-            case Position, ProfiledPosition -> SparkLowLevel.ControlType.kPosition;
-            case Velocity, ProfiledVelocity -> SparkLowLevel.ControlType.kVelocity;
-            default -> SparkLowLevel.ControlType.kDutyCycle;
+        SparkBase.ControlType controlType = switch (controlMode){
+            case Voltage -> SparkBase.ControlType.kVoltage;
+            case Position, ProfiledPosition -> SparkBase.ControlType.kPosition;
+            case Velocity, ProfiledVelocity -> SparkBase.ControlType.kVelocity;
+            default -> SparkBase.ControlType.kDutyCycle;
         };
 
-        boolean isVelocity = controlType == SparkLowLevel.ControlType.kVelocity;
+        boolean isVelocity = controlType == SparkBase.ControlType.kVelocity;
 
         REVLibError error = motor.getClosedLoopController().setSetpoint(
                 isVelocity ? output * 60 : output, // the motor uses rotations per minute

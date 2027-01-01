@@ -3,13 +3,12 @@ package frc;
 import frc.util.MarinersController.ControllerMaster;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import org.wpilib.command2.CommandScheduler;
-import org.wpilib.driverstation.internal.DriverStationBackend;
-import org.wpilib.hardware.hal.AllianceStationID;
-import org.wpilib.hardware.hal.HAL;
-import org.wpilib.hardware.hal.RobotMode;
-import org.wpilib.simulation.DriverStationSim;
-import org.wpilib.simulation.SimHooks;
+import edu.wpi.first.wpilibj2.command.CommandScheduler;
+import edu.wpi.first.hal.AllianceStationID;
+import edu.wpi.first.hal.HAL;
+import edu.wpi.first.wpilibj.DriverStation;
+import edu.wpi.first.wpilibj.simulation.DriverStationSim;
+import edu.wpi.first.wpilibj.simulation.SimHooks;
 
 /**
  * The base of every test that needs motors, commands or the driver station.
@@ -20,7 +19,7 @@ public abstract class SimTest {
 
     @BeforeEach
     void startSimulation() {
-        HAL.initialize();
+        HAL.initialize(500, 0);
         SimHooks.pauseTiming();
 
         // updates the motors. It registers itself only when it is first created, so it is registered again below
@@ -34,8 +33,9 @@ public abstract class SimTest {
 
         DriverStationSim.resetData();
         DriverStationSim.setDsAttached(true);
-        DriverStationSim.setRobotMode(RobotMode.TELEOPERATED);
-        setAlliance(AllianceStationID.RED_1);
+        DriverStationSim.setAutonomous(false); // not autonomous and not test is teleop
+        DriverStationSim.setTest(false);
+        setAlliance(AllianceStationID.Blue1);
         enable();
     }
 
@@ -65,7 +65,7 @@ public abstract class SimTest {
     /** makes the robot see what was changed in DriverStationSim or in a simulated controller */
     protected static void sendDriverStationData() {
         DriverStationSim.notifyNewData();
-        DriverStationBackend.refreshData();
+        DriverStation.refreshData();
     }
 
     /** runs the robot for this many simulated seconds: the motor loops, every periodic() and the commands */

@@ -15,16 +15,15 @@ import org.littletonrobotics.junction.wpilog.WPILOGWriter;
 
 import com.ctre.phoenix6.SignalLogger;
 
-import org.wpilib.math.geometry.Pose2d;
-import org.wpilib.net.WebServer;
-import org.wpilib.smartdashboard.Field2d;
-import org.wpilib.system.DataLogManager;
-import org.wpilib.driverstation.Alliance;
-import org.wpilib.driverstation.MatchState;
-import org.wpilib.system.Filesystem;
-import org.wpilib.telemetry.Telemetry;
-import org.wpilib.tunable.Tunables;
-import org.wpilib.command2.CommandScheduler;
+import edu.wpi.first.math.geometry.Pose2d;
+import edu.wpi.first.net.WebServer;
+import edu.wpi.first.wpilibj.smartdashboard.Field2d;
+import edu.wpi.first.wpilibj.DataLogManager;
+import edu.wpi.first.wpilibj.DriverStation;
+import edu.wpi.first.wpilibj.DriverStation.Alliance;
+import edu.wpi.first.wpilibj.Filesystem;
+import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
+import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import frc.util.Elastic;
 
 
@@ -37,8 +36,7 @@ public class Robot extends LoggedRobot {
 
         // the real robot writes a log file, simulation only publishes, and replay runs an existing log file again
         if (isReal()) {
-            Logger.setVendorLogDirectory("/home/systemcore/logs/");
-            Logger.addDataReceiver(new WPILOGWriter());
+            Logger.addDataReceiver(new WPILOGWriter()); // on the roboRIO it writes to a USB drive (/U/logs)
             Logger.addDataReceiver(new NT4Publisher());
         }
         else if (frc.robot.Constants.ROBOT_TYPE != frc.robot.Constants.RobotType.REPLAY) {
@@ -48,7 +46,7 @@ public class Robot extends LoggedRobot {
             setUseTiming(false); 
             String logPath = LogFileUtil.findReplayLog(); 
             Logger.setReplaySource(new WPILOGReader(logPath)); 
-            Logger.addDataReceiver(new WPILOGWriter(LogFileUtil.addPathSuffix(logPath, "_sim")).withNoCompression());
+            Logger.addDataReceiver(new WPILOGWriter(LogFileUtil.addPathSuffix(logPath, "_sim")));
         }
 
         SignalLogger.enableAutoLogging(false);
@@ -57,7 +55,8 @@ public class Robot extends LoggedRobot {
         Logger.start();
         new RobotContainer();
 
-        Tunables.publish("Command Scheduler", CommandScheduler.getInstance());
+        SmartDashboard.putData("Field", field);
+        SmartDashboard.putData("Command Scheduler", CommandScheduler.getInstance());
 
         WebServer.start(5800, Filesystem.getDeployDirectory().getPath()); // lets Elastic download its layout
 
@@ -66,13 +65,13 @@ public class Robot extends LoggedRobot {
 
 
     /**
-     * +X points at the blue wall since 2027, so the driving of blue drivers has to be flipped (it used to be red).
+     * +X points at the red wall, so the driving of red drivers has to be flipped.
      * Always ask again instead of saving the answer: the alliance can change until the match starts.
      *
      * @return false until the alliance is known
      */
-    public static boolean isBlueAlliance() {
-        return MatchState.getAlliance().orElse(Alliance.RED) == Alliance.BLUE;
+    public static boolean isRedAlliance() {
+        return DriverStation.getAlliance().orElse(Alliance.Blue) == Alliance.Red;
     }
 
     public static void clearObjectPoseField(String name) {
@@ -90,7 +89,6 @@ public class Robot extends LoggedRobot {
     @Override
     public void robotPeriodic() {
         CommandScheduler.getInstance().run();
-        Telemetry.log("Field", field);
 
         // RobotContainer.pollAlerts();
         // RobotContainer.updateElastic();

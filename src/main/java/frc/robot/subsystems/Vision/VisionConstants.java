@@ -1,10 +1,10 @@
 package frc.robot.subsystems.Vision;
 
-import org.wpilib.fields.Field;
-import org.wpilib.fields.Fields;
-import org.wpilib.math.geometry.Rotation3d;
-import org.wpilib.math.geometry.Transform3d;
-import org.wpilib.math.util.UnitConversions;
+import edu.wpi.first.apriltag.AprilTagFieldLayout;
+import edu.wpi.first.apriltag.AprilTagFields;
+import edu.wpi.first.math.geometry.Rotation3d;
+import edu.wpi.first.math.geometry.Transform3d;
+import edu.wpi.first.math.util.Units;
 
 public class VisionConstants {
 
@@ -12,7 +12,7 @@ public class VisionConstants {
     // This, the layout on the PhotonVision coprocessor and the field at the event must all match (Welded or AndyMark).
     // A mismatch shifts every multi-tag pose.
     // Update every season, together with the field size in Constants.FieldConstants.
-    public static final Field FIELD_LAYOUT = Field.loadField(Fields.FRC_2026_REBUILT_WELDED);
+    public static final AprilTagFieldLayout FIELD_LAYOUT = AprilTagFieldLayout.loadField(AprilTagFields.k2026RebuiltWelded);
 
     /** max |z| of a multi-tag robot pose in meters (the robot is on the floor, so a large z means a bad solve) */
     public static final double maxHeightDeviation = 0.1;
@@ -62,7 +62,7 @@ public class VisionConstants {
                 0.11143, 0.221, 0.52,
                 //0.13,0.32,0.52,
                 //0,7,16
-                new Rotation3d(UnitConversions.degreesToRadians(0), UnitConversions.degreesToRadians(-8), UnitConversions.degreesToRadians(-10))),
+                new Rotation3d(Units.degreesToRadians(0), Units.degreesToRadians(-8), Units.degreesToRadians(-10))),
                 // multi-tag frames correct the heading slowly
                 0.2, 0.3),
 
@@ -71,7 +71,7 @@ public class VisionConstants {
        POINTING_OUT_CAMERA("Right Camera", //this camera will be placed on the side of the shooter, pointing backwards
            new Transform3d(
                0.23554, -0.26835, 0.47246,
-               new Rotation3d(UnitConversions.degreesToRadians(0), UnitConversions.degreesToRadians(-10), UnitConversions.degreesToRadians(0))), // TODO verify yaw (0 vs 180)
+               new Rotation3d(Units.degreesToRadians(0), Units.degreesToRadians(-10), Units.degreesToRadians(0))), // TODO verify yaw (0 vs 180)
                0.2, 0.3);
 
         public final String cameraName;

@@ -11,8 +11,9 @@ import frc.util.MarinersController.MarinersController.GravityType;
 import frc.util.PIDFGains;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.wpilib.math.controller.PIDController;
-import org.wpilib.math.system.DCMotor;
+import edu.wpi.first.math.controller.PIDController;
+import edu.wpi.first.math.system.plant.DCMotor;
+import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 
 class MarinersSimMotorTest extends SimTest {
     private static final double KV = 0.02; // volts per radian per second
@@ -180,5 +181,40 @@ class MarinersSimMotorTest extends SimTest {
         enable();
         step(2);
         assertEquals(0, motor.getVelocity(), 0.1, "enabling again must not bring the old target back");
+    }
+
+    @Test
+    void changingTheControlModeForgetsTheOldIntegral() {
+        motor.setPIDF(new PIDFGains(0, 1, 0));
+        motor.setReference(20, ControlMode.Velocity);
+        step(1);
+
+        motor.setVoltage(0);
+        step(3);
+        motor.setReference(0, ControlMode.Velocity);
+        step(0.1);
+
+        assertEquals(0, motor.getVelocity(), 0.1);
+    }
+
+    // the alerts of WPILib can only be changed by the main thread, and the control loop runs on another one
+    @Test
+    void errorsFromTheControlLoopAreShownByTheMainLoop() throws InterruptedException {
+        Thread controlLoop = new Thread(() -> motor.reportError("Test error", "FromAnotherThread"));
+        controlLoop.start();
+        controlLoop.join();
+        assertFalse(shownErrors().contains("FromAnotherThread"), "only the main loop may show it");
+
+        motor.update();
+        assertTrue(shownErrors().contains("FromAnotherThread"), shownErrors());
+
+        motor.clearError("Test error");
+        motor.update();
+        assertFalse(shownErrors().contains("FromAnotherThread"), shownErrors());
+    }
+
+    private static String shownErrors() {
+        SmartDashboard.updateValues();
+        return String.join("\n", SmartDashboard.getEntry("Alerts/errors").getStringArray(new String[0]));
     }
 }

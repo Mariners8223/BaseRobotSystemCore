@@ -10,11 +10,11 @@ import com.pathplanner.lib.path.PathPlannerPath;
 import com.pathplanner.lib.util.PathPlannerLogging;
 
 import org.littletonrobotics.junction.Logger;
-import org.wpilib.command2.Command;
-import org.wpilib.driverstation.Alliance;
-import org.wpilib.driverstation.MatchState;
-import org.wpilib.math.geometry.Pose2d;
-import org.wpilib.math.system.DCMotor;
+import edu.wpi.first.wpilibj2.command.Command;
+import edu.wpi.first.wpilibj.DriverStation;
+import edu.wpi.first.wpilibj.DriverStation.Alliance;
+import edu.wpi.first.math.geometry.Pose2d;
+import edu.wpi.first.math.system.plant.DCMotor;
 
 import frc.robot.subsystems.DriveTrain.DriveBase;
 import frc.robot.subsystems.DriveTrain.DriveBaseConstants;
@@ -26,11 +26,7 @@ import java.util.function.DoubleSupplier;
 /**
  * Everything that connects the DriveBase to PathPlanner.
  * <p>
- * PathPlannerLib has no release for WPILib 2027.1-1 yet, so build.gradle leaves this package out until the PathPlanner
- * vendor library is installed. After installing it, call {@link #configure(DriveBase)} once, after creating the DriveBase.
- * <p>
- * Since 2027, 0,0 is the center of the field. Paths and autos from 2026 or earlier use the blue corner as 0,0,
- * so they need to be converted before they are used.
+ * It isn't connected to the robot yet. To use it, call {@link #configure(DriveBase)} once, after creating the DriveBase.
  */
 public final class PathPlannerDrive {
     private static final ModuleConfig MODULE_CONFIG = new ModuleConfig(
@@ -78,8 +74,8 @@ public final class PathPlannerDrive {
                         createPIDConstants(DriveBaseConstants.PathPlanner.XY_PID),
                         createPIDConstants(DriveBaseConstants.PathPlanner.THETA_PID)),
                 config,
-                // TODO: check which alliance the paths are drawn for in the PathPlanner release for 2027
-                () -> MatchState.getAlliance().orElse(Alliance.BLUE) == Alliance.RED,
+                // paths are drawn for the blue alliance, and flipped for red
+                () -> DriverStation.getAlliance().orElse(Alliance.Blue) == Alliance.Red,
                 driveBase);
 
         PathPlannerLogging.setLogTargetPoseCallback(pose -> Logger.recordOutput("Pathplanner/Current Path Target", pose));

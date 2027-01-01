@@ -1,8 +1,8 @@
 package frc.robot.subsystems.DriveTrain;
 
-import org.wpilib.math.controller.PIDController;
-import org.wpilib.math.geometry.Translation2d;
-import org.wpilib.math.util.UnitConversions;
+import edu.wpi.first.math.controller.PIDController;
+import edu.wpi.first.math.geometry.Translation2d;
+import edu.wpi.first.math.util.Units;
 import frc.util.PIDFGains;
 
 public class DriveBaseConstants {
@@ -37,9 +37,9 @@ public class DriveBaseConstants {
         public static final double THETA_DEADBAND = 0.2;
 
         public static final double XY_TOLERANCE = 0.015;
-        public static final double THETA_TOLERANCE = UnitConversions.degreesToRadians(1);
+        public static final double THETA_TOLERANCE = Units.degreesToRadians(1);
 
-        public static final double THETA_IZONE = UnitConversions.degreesToRadians(10);
+        public static final double THETA_IZONE = Units.degreesToRadians(10);
 
         public static final PIDController X_PID = new PIDController(5, 2, 0.1);
         public static final PIDController Y_PID = new PIDController(5, 2, 0.1);
@@ -63,6 +63,9 @@ public class DriveBaseConstants {
     }
 
     public static final int PIGEON_ID = 2;
+
+    /** stick movements smaller than this (from 0 to 1) are ignored */
+    public static final double STICK_DEADBAND = 0.1;
 
     // Detecting moments when the wheels (odometry) can't be trusted (Orbit 1690 idea).
     // After a hit or a wheel slip, Vision trusts the camera more for a short time (see VisionConstants).

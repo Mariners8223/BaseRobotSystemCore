@@ -1,6 +1,7 @@
 package frc.util.MarinersController;
 
 import com.ctre.phoenix6.BaseStatusSignal;
+import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.StatusCode;
 import com.ctre.phoenix6.StatusSignal;
 import com.ctre.phoenix6.configs.CurrentLimitsConfigs;
@@ -14,16 +15,10 @@ import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 import com.ctre.phoenix6.signals.MotorAlignmentValue;
 
-import org.wpilib.units.measure.Current;
-import org.wpilib.units.measure.Temperature;
-import org.wpilib.units.measure.Voltage;
-import org.wpilib.hardware.bus.CANPort;
-import frc.util.CanConfig;
-
 import edu.wpi.first.units.measure.Current;
 import edu.wpi.first.units.measure.Temperature;
 import edu.wpi.first.units.measure.Voltage;
-import edu.wpi.first.wpilibj.DriverStation;
+import frc.util.CanConfig;
 import frc.util.PIDFGains;
 
 /**
@@ -61,13 +56,15 @@ public class MarinersTalonFX extends MarinersController {
     private final BaseStatusSignal[] signals;
 
     // the control requests are reused, so nothing is allocated every loop
+    private final PositionVoltage positionRequest = new PositionVoltage(0);
+    private final VelocityVoltage velocityRequest = new VelocityVoltage(0);
     private final VoltageOut voltageRequest = new VoltageOut(0);
     private final DutyCycleOut dutyCycleRequest = new DutyCycleOut(0);
     private final StaticBrake brakeRequest = new StaticBrake();
     private final CoastOut coastRequest = new CoastOut();
+    private final MotionMagicVoltage motionMagicPositionRequest = new MotionMagicVoltage(0);
+    private final MotionMagicVelocityVoltage motionMagicVelocityRequest = new MotionMagicVelocityVoltage(0);
 
-    private final MotionMagicVelocityVoltage velocityRequest = new MotionMagicVelocityVoltage(0);
-    private final MotionMagicVoltage positionRequest = new MotionMagicVoltage(0);
     /**
      * create a new measurement object for the motor
      * using the built-in position, velocity, and acceleration
@@ -89,13 +86,13 @@ public class MarinersTalonFX extends MarinersController {
      * creates the controller
      * @param name the name of the controller (for logging)
      * @param location the location of the controller (RIO or MOTOR)
-     * @param canPort the Systemcore CAN port the motor is wired to
+     * @param canBus the CAN bus the motor is wired to (the roboRIO or a CANivore)
      * @param gearRatio the gear ratio of the motor
      */
-    public MarinersTalonFX(String name, ControllerLocation location, CANPort canPort, int id, double gearRatio){
+    public MarinersTalonFX(String name, ControllerLocation location, CANBus canBus, int id, double gearRatio){
         super(name, location);
 
-        this.motor = createMotor(canPort, id);
+        this.motor = createMotor(canBus, id);
 
         this.deviceTemp = motor.getDeviceTemp();
         this.supplyCurrent = motor.getSupplyCurrent();
@@ -111,7 +108,7 @@ public class MarinersTalonFX extends MarinersController {
     }
 
     public MarinersTalonFX(String name, ControllerLocation location, int id, double gearRatio){
-        this(name, location, CanConfig.DEFAULT_PORT, id, gearRatio);
+        this(name, location, CanConfig.DEFAULT_BUS, id, gearRatio);
     }
 
     /**
@@ -141,19 +138,19 @@ public class MarinersTalonFX extends MarinersController {
      * @param gearRatio the gear ratio of the motor
      */
     public MarinersTalonFX(String name, ControllerLocation location, int id, PIDFGains gains, double gearRatio){
-        this(name, location, CanConfig.DEFAULT_PORT, id, gains, gearRatio);
+        this(name, location, CanConfig.DEFAULT_BUS, id, gains, gearRatio);
     }
 
     /**
      * creates the controller
      * @param name the name of the controller (for logging)
      * @param location the location of the controller (RIO or MOTOR)
-     * @param canPort the Systemcore CAN port the motor is wired to
+     * @param canBus the CAN bus the motor is wired to (the roboRIO or a CANivore)
      * @param gains the PIDF gains for the controller
      * @param gearRatio the gear ratio of the motor
      */
-    public MarinersTalonFX(String name, ControllerLocation location, CANPort canPort, int id, PIDFGains gains, double gearRatio){
-        this(name, location, canPort, id, gearRatio);
+    public MarinersTalonFX(String name, ControllerLocation location, CANBus canBus, int id, PIDFGains gains, double gearRatio){
+        this(name, location, canBus, id, gearRatio);
 
         setPIDF(gains);
     }
@@ -167,12 +164,12 @@ public class MarinersTalonFX extends MarinersController {
 
     /**
      * creates a new TalonFX motor controller
-     * @param canPort the Systemcore CAN port the motor is wired to
+     * @param canBus the CAN bus the motor is wired to (the roboRIO or a CANivore)
      * @param id the id of the motor controller
      * @return the new motor controller
      */
-    private TalonFX createMotor(CANPort canPort, int id){
-        TalonFX talonFX = new TalonFX(id, CanConfig.ctreBus(canPort));
+    private TalonFX createMotor(CANBus canBus, int id){
+        TalonFX talonFX = new TalonFX(id, canBus);
 
         talonFX.getConfigurator().apply(new TalonFXConfiguration());
 
@@ -216,7 +213,8 @@ public class MarinersTalonFX extends MarinersController {
 
     @Override
     protected void setMotionMagicMotor(PIDFGains pidfgains) {
-        Slot0Configs gains = new Slot0Configs()
+        // part of config, so that applying the whole config later doesn't erase the gains
+        Slot0Configs slot0 = config.Slot0
                 .withKS(pidfgains.getFGains().getS())
                 .withKV(pidfgains.getFGains().getV())
                 .withKA(pidfgains.getFGains().getA())
@@ -224,18 +222,12 @@ public class MarinersTalonFX extends MarinersController {
                 .withKI(pidfgains.getI())
                 .withKD(pidfgains.getD());
 
-        MotionMagicConfigs ramp = new MotionMagicConfigs()
+        MotionMagicConfigs ramp = config.MotionMagic
                 .withMotionMagicAcceleration(pidfgains.getMaxAcceleration())
                 .withMotionMagicJerk(pidfgains.getMaxJerk());
 
-        checkStatus("gains", motor.getConfigurator().apply(gains));
-        checkStatus("ramp limits", motor.getConfigurator().apply(ramp));
-    }
-
-    private void checkStatus(String what, StatusCode status) {
-        if (!status.isOK()) {
-            DriverStation.reportError("Error setting motor Motion Magic " + what + ": " + status.getName(), false);
-        }
+        reportError("Error setting Motion Magic gains", motor.getConfigurator().apply(slot0));
+        reportError("Error setting Motion Magic limits", motor.getConfigurator().apply(ramp));
     }
 
     @Override
@@ -243,6 +235,7 @@ public class MarinersTalonFX extends MarinersController {
         // part of config, so that applying the whole config later doesn't erase the gains
         Slot0Configs slot0 = config.Slot0;
 
+        // no / 12 like on a Spark: the position and velocity requests of Phoenix are in volts, not duty cycle
         slot0.kP = gains.getP() / measurements.getGearRatio();
 
         slot0.kI = gains.getI() / measurements.getGearRatio();
@@ -253,10 +246,11 @@ public class MarinersTalonFX extends MarinersController {
         reportError("Error setting PIDF gains", error);
     }
 
+    @Override
     protected void setControl(ControlMode controlMode, double setpoint) {
         ControlRequest request = switch (controlMode) {
-            case ProfiledVelocity -> velocityRequest.withVelocity(setpoint);
-            case ProfiledPosition -> positionRequest.withPosition(setpoint);
+            case ProfiledVelocity -> motionMagicVelocityRequest.withVelocity(setpoint);
+            case ProfiledPosition -> motionMagicPositionRequest.withPosition(setpoint);
             default -> throw new IllegalArgumentException("Motion Magic can't run in " + controlMode + " mode");
         };
 
@@ -327,7 +321,7 @@ public class MarinersTalonFX extends MarinersController {
         NeutralModeValue mode = brake ? NeutralModeValue.Brake : NeutralModeValue.Coast;
 
         config.MotorOutput.NeutralMode = mode;
-        reportError("Error setting idle mode", motor.configNeutralMode(mode));
+        reportError("Error setting idle mode", motor.setNeutralMode(mode));
     }
 
     @Override
@@ -348,8 +342,8 @@ public class MarinersTalonFX extends MarinersController {
     protected void setMotorFollower(MarinersController master, boolean invert) {
         MarinersTalonFX base = (MarinersTalonFX) master;
 
-        if (!base.getMotor().getNetwork().equals(motor.getNetwork()))
-            throw new IllegalArgumentException("a follower has to be on the same CAN port as the motor it follows");
+        if (!base.getMotor().getNetwork().getName().equals(motor.getNetwork().getName()))
+            throw new IllegalArgumentException("a follower has to be on the same CAN bus as the motor it follows");
 
         Follower follower = new Follower(
             base.getMotor().getDeviceID(),
@@ -374,7 +368,6 @@ public class MarinersTalonFX extends MarinersController {
         if(error != StatusCode.OK) super.reportError(message, error.name());
         else super.clearError(message);
     }
-    
 
     @Override
     protected void setOutput(double motorOutput, ControlMode controlMode, double feedForward) {

@@ -3,7 +3,7 @@ package frc.robot.subsystems.ExampleFlywheel;
 import frc.util.FFGains;
 import frc.util.MarinersController.MarinersController;
 import frc.util.PIDFGains;
-import org.wpilib.math.trajectory.TrapezoidProfile;
+import edu.wpi.first.math.trajectory.TrapezoidProfile;
 
 final class FlywheelConstants {
     static final int LEAD_MOTOR_ID = 19;

@@ -12,13 +12,13 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.wpilib.math.geometry.Pose2d;
-import org.wpilib.math.geometry.Pose3d;
-import org.wpilib.math.geometry.Rotation3d;
-import org.wpilib.math.linalg.Matrix;
-import org.wpilib.math.numbers.N1;
-import org.wpilib.math.numbers.N3;
-import org.wpilib.system.Timer;
+import edu.wpi.first.math.geometry.Pose2d;
+import edu.wpi.first.math.geometry.Pose3d;
+import edu.wpi.first.math.geometry.Rotation3d;
+import edu.wpi.first.math.Matrix;
+import edu.wpi.first.math.numbers.N1;
+import edu.wpi.first.math.numbers.N3;
+import edu.wpi.first.wpilibj.Timer;
 
 /** Uses a fake camera to check which frames are allowed to change the pose of the robot. */
 class VisionTest extends SimTest {
@@ -40,7 +40,7 @@ class VisionTest extends SimTest {
                     inputs.visionFrames = camera == CameraConstants.FRONT_CAMERA ? frames : secondCameraFrames;
                 },
                 (pose, timeStamp, stdDevs) -> accepted.add(new Measurement(pose, timeStamp, stdDevs)),
-                () -> Pose2d.ZERO, () -> yawRate, () -> tilt, () -> secondsSinceHit);
+                () -> Pose2d.kZero, () -> yawRate, () -> tilt, () -> secondsSinceHit);
     }
 
     private static VisionFrame frame(double x, double z, EstimationType type, double reprojectionError,
@@ -97,6 +97,16 @@ class VisionTest extends SimTest {
         assertEquals(0, see(frame(2, 0, EstimationType.MULTIPLE_TARGETS, 0.5, 2, 0)), "no tags");
         assertEquals(0, see(frame(2, 0, null, 0.5, 2, 2)), "no estimation type");
         assertFalse(vision.isPoseConfident());
+    }
+
+    // 0,0 is the corner of the blue wall, so a pose on the field is never negative
+    @Test
+    void knowsWhereTheFieldStartsAndEnds() {
+        double length = VisionConstants.FIELD_LAYOUT.getFieldLength();
+
+        assertEquals(1, see(frame(length - 1, 0, EstimationType.MULTIPLE_TARGETS, 0.5, 2, 2)), "near the red wall");
+        assertEquals(0, see(frame(length + 1, 0, EstimationType.MULTIPLE_TARGETS, 0.5, 2, 2)), "behind the red wall");
+        assertEquals(0, see(frame(-1, 0, EstimationType.MULTIPLE_TARGETS, 0.5, 2, 2)), "behind the blue wall");
     }
 
     @Test

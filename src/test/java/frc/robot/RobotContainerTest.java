@@ -7,20 +7,20 @@ import frc.SimTest;
 import frc.robot.subsystems.DriveTrain.DriveBase;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.wpilib.command2.CommandScheduler;
-import org.wpilib.command2.Commands;
-import org.wpilib.hardware.hal.AllianceStationID;
-import org.wpilib.simulation.DualSenseControllerSim;
+import edu.wpi.first.wpilibj2.command.CommandScheduler;
+import edu.wpi.first.wpilibj2.command.Commands;
+import edu.wpi.first.hal.AllianceStationID;
+import edu.wpi.first.wpilibj.simulation.PS5ControllerSim;
 
 /** Drives the whole robot with a simulated controller, the same way a driver does. */
 class RobotContainerTest extends SimTest {
     private DriveBase driveBase;
-    private DualSenseControllerSim controller;
+    private PS5ControllerSim controller;
 
     @BeforeEach
     void createRobot() {
         driveBase = new RobotContainer().getDriveBase();
-        controller = new DualSenseControllerSim(0);
+        controller = new PS5ControllerSim(0);
     }
 
     private void moveSticks(double leftX, double leftY, double rightX) {
@@ -37,9 +37,9 @@ class RobotContainerTest extends SimTest {
         assertEquals(0, driveBase.getPose().getTranslation().getNorm(), 0.01);
     }
 
-    // +X points at the blue wall, so it is away from a red driver
+    // +X points at the red wall, so it is away from a blue driver
     @Test
-    void stickForwardDrivesAwayFromRedDriver() {
+    void stickForwardDrivesAwayFromBlueDriver() {
         moveSticks(0, -1, 0);
         step(2);
 
@@ -48,8 +48,8 @@ class RobotContainerTest extends SimTest {
     }
 
     @Test
-    void stickForwardDrivesAwayFromBlueDriver() {
-        setAlliance(AllianceStationID.BLUE_1);
+    void stickForwardDrivesAwayFromRedDriver() {
+        setAlliance(AllianceStationID.Red1);
         moveSticks(0, -1, 0);
         step(2);
 
@@ -57,18 +57,29 @@ class RobotContainerTest extends SimTest {
         assertEquals(0, driveBase.getPose().getY(), 0.1);
     }
 
-    // the driver station often starts on red, and changes when the field or the driver picks blue
+    // the alliance is unknown (counts as blue) until the driver station connects
     @Test
     void stickForwardDrivesAwayFromTheDriverAfterTheAllianceChanges() {
+        setAlliance(AllianceStationID.Unknown);
         step(0.5);
-        setAlliance(AllianceStationID.BLUE_1);
+        setAlliance(AllianceStationID.Red1);
         step(0.1);
         moveSticks(0, -1, 0);
         step(2);
 
         assertTrue(driveBase.getPose().getX() < -2, "pose: " + driveBase.getPose());
         // the robot really faces away from the driver, so it has to drive to its own front
-        assertTrue(driveBase.getChassisSpeeds().vx > 1, "speeds: " + driveBase.getChassisSpeeds());
+        assertTrue(driveBase.getChassisSpeeds().vxMetersPerSecond > 1, "speeds: " + driveBase.getChassisSpeeds());
+    }
+
+    // a stick never returns to exactly 0
+    @Test
+    void ignoresAStickThatIsAlmostCentered() {
+        moveSticks(0.08, -0.08, 0.08);
+        step(2);
+
+        assertEquals(0, driveBase.getPose().getTranslation().getNorm(), 0.01);
+        assertEquals(0, driveBase.getHeading().getDegrees(), 0.5);
     }
 
     @Test

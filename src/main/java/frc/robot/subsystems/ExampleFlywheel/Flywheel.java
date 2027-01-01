@@ -4,11 +4,11 @@ import static frc.robot.Constants.ROBOT_TYPE;
 
 import frc.robot.Constants.RobotType;
 import org.littletonrobotics.junction.Logger;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.SubsystemBase;
-import org.wpilib.command2.sysid.SysIdRoutine;
-import org.wpilib.framework.RobotBase;
-import org.wpilib.units.Units;
+import edu.wpi.first.wpilibj2.command.Command;
+import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
+import edu.wpi.first.wpilibj.RobotBase;
+import edu.wpi.first.units.Units;
 
 /**
  * An example to copy when adding a mechanism. It isn't connected to the robot.

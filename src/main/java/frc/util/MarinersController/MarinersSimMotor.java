@@ -1,14 +1,13 @@
 package frc.util.MarinersController;
 
-import org.wpilib.math.system.DCMotor;
-import org.wpilib.math.system.Models;
-import org.wpilib.math.util.UnitConversions;
-import org.wpilib.units.AngularAccelerationUnit;
-import org.wpilib.units.AngularVelocityUnit;
-import org.wpilib.units.Units;
-import org.wpilib.units.VoltageUnit;
-import org.wpilib.units.measure.Per;
-import org.wpilib.simulation.DCMotorSim;
+import edu.wpi.first.math.system.plant.DCMotor;
+import edu.wpi.first.math.system.plant.LinearSystemId;
+import edu.wpi.first.units.AngularAccelerationUnit;
+import edu.wpi.first.units.AngularVelocityUnit;
+import edu.wpi.first.units.Units;
+import edu.wpi.first.units.VoltageUnit;
+import edu.wpi.first.units.measure.Per;
+import edu.wpi.first.wpilibj.simulation.DCMotorSim;
 import frc.util.PIDFGains;
 
 import java.util.function.DoubleSupplier;
@@ -42,9 +41,9 @@ public class MarinersSimMotor extends MarinersController {
                         motor.setInputVoltage(motorOutput);
                     }
                     motor.update(1 / RUN_HZ);
-                    return UnitConversions.radiansToRotations(motor.getAngularPosition());
+                    return motor.getAngularPositionRotations();
                 },
-                () -> UnitConversions.radiansToRotations(motor.getAngularVelocity()),
+                () -> motor.getAngularVelocityRPM() / 60,
                 unitConversion
         );
     }
@@ -61,7 +60,7 @@ public class MarinersSimMotor extends MarinersController {
     public MarinersSimMotor(String name, DCMotor motorType, double motorReduction, double unitConversion, double momentOfInertia) {
         super(name, ControllerLocation.RIO);
 
-        motor = new DCMotorSim(Models.angularPositionFromPhysicalConstants(motorType, momentOfInertia, motorReduction),
+        motor = new DCMotorSim(LinearSystemId.createDCMotorSystem(motorType, momentOfInertia, motorReduction),
                 motorType.withReduction(motorReduction));
 
         super.setMeasurements(createMeasurement(unitConversion));
@@ -93,7 +92,7 @@ public class MarinersSimMotor extends MarinersController {
     public MarinersSimMotor(String name, DCMotor motorType, double kV, double kA, double motorReduction, double unitConversion) {
         super(name, ControllerLocation.RIO);
 
-        motor = new DCMotorSim(Models.angularPositionFromSysId(kV, kA),
+        motor = new DCMotorSim(LinearSystemId.createDCMotorSystem(kV, kA),
                 motorType.withReduction(motorReduction));
 
         super.setMeasurements(createMeasurement(unitConversion));
@@ -119,7 +118,7 @@ public class MarinersSimMotor extends MarinersController {
         double kv = kV.in(Units.VoltsPerRadianPerSecond);
         double ka = kA.in(Units.VoltsPerRadianPerSecondSquared);
 
-        motor = new DCMotorSim(Models.angularPositionFromSysId(kv, ka),
+        motor = new DCMotorSim(LinearSystemId.createDCMotorSystem(kv, ka),
                 motorType.withReduction(motorReduction));
 
         super.setMeasurements(createMeasurement(unitConversion));
@@ -165,14 +164,14 @@ public class MarinersSimMotor extends MarinersController {
 
     @Override
     protected void updateInputs(MotorInputs inputs) {
-        inputs.currentDraw = motor.getSupplyCurrent();
+        inputs.currentOutput = motor.getCurrentDrawAmps(); // WPILib 2026 calculates the current of the motor itself
+        inputs.dutyCycle = motorOutput / 12;
+        inputs.currentDraw = inputs.currentOutput * Math.abs(inputs.dutyCycle);
         inputs.voltageInput = 12;
         inputs.powerDraw = inputs.currentDraw * 12;
         inputs.voltageOutput = motorOutput;
         inputs.powerOutput = inputs.powerDraw;
-        inputs.currentOutput = motor.getMotorCurrent();
         inputs.temperature = 0;
-        inputs.dutyCycle = motorOutput / 12;
     }
 
     @Override
@@ -223,6 +222,6 @@ public class MarinersSimMotor extends MarinersController {
 
     @Override
     protected void setMotorEncoderPositionMotor(double position) {
-        motor.setState(UnitConversions.rotationsToRadians(position * measurements.getGearRatio()), motor.getAngularVelocity());
+        motor.setState(position * measurements.getGearRatio() * 2 * Math.PI, motor.getAngularVelocityRadPerSec());
     }
 }

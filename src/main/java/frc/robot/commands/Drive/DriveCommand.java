@@ -1,11 +1,13 @@
 package frc.robot.commands.Drive;
 
-import org.wpilib.math.geometry.Rotation2d;
-import org.wpilib.math.kinematics.ChassisVelocities;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.button.CommandDualSenseController;
+import edu.wpi.first.math.MathUtil;
+import edu.wpi.first.math.geometry.Rotation2d;
+import edu.wpi.first.math.kinematics.ChassisSpeeds;
+import edu.wpi.first.wpilibj2.command.Command;
+import edu.wpi.first.wpilibj2.command.button.CommandPS5Controller;
 import frc.robot.Robot;
 import frc.robot.subsystems.DriveTrain.DriveBase;
+import frc.robot.subsystems.DriveTrain.DriveBaseConstants;
 
 import frc.robot.subsystems.DriveTrain.SwerveModules.DevBotConstants;
 
@@ -15,12 +17,12 @@ import static frc.robot.subsystems.DriveTrain.DriveBaseConstants.DISTANCE_BETWEE
 public class DriveCommand extends Command {
 
     private final DriveBase driveBase;
-    private final CommandDualSenseController controller;
+    private final CommandPS5Controller controller;
     private static double MAX_FREE_WHEEL_SPEED;
     private static double MAX_OMEGA_RAD_PER_SEC;
     public static double driveBaseRadius = Math.hypot(DISTANCE_BETWEEN_WHEELS_HORIZONTAL / 2, DISTANCE_BETWEEN_WHEELS_VERTICAL / 2);
 
-    public DriveCommand(DriveBase driveBase, CommandDualSenseController controller) {
+    public DriveCommand(DriveBase driveBase, CommandPS5Controller controller) {
         this.driveBase = driveBase;
         this.controller = controller;
         addRequirements(this.driveBase);
@@ -32,7 +34,7 @@ public class DriveCommand extends Command {
 
     @Override
     public void initialize() {
-        driveBase.drive(new ChassisVelocities());
+        driveBase.drive(new ChassisSpeeds());
     }
 
     public static void slowSpeed(){
@@ -53,29 +55,29 @@ public class DriveCommand extends Command {
         //calculates a value from 1 to the max wheel speed based on the R2 axis
         // double R2Axis = (1 - (0.5 + controller.getR2Axis() / 2)) * (driveBase.MAX_FREE_WHEEL_SPEED - 1) + 1;
         // double R2Axis  = 1 - (0.5 + controller.getRightTriggerAxis() / 2);
-        double R2Axis  = 1 - controller.getR2();
+        double R2Axis  = 1 - controller.getR2Axis();
 
         if(R2Axis <= 0.5) {
             R2Axis = 0.5;
         }
 
-        //the controller class already ignores very small stick movements (its deadband is 0.1)
-        double leftX = -controller.getLeftY();
-        double leftY = -controller.getLeftX();
-        double rightX = -controller.getRightX();
+        //ignores very small stick movements, because a stick never returns to exactly 0
+        double leftX = -MathUtil.applyDeadband(controller.getLeftY(), DriveBaseConstants.STICK_DEADBAND);
+        double leftY = -MathUtil.applyDeadband(controller.getLeftX(), DriveBaseConstants.STICK_DEADBAND);
+        double rightX = -MathUtil.applyDeadband(controller.getRightX(), DriveBaseConstants.STICK_DEADBAND);
 
         leftX *= R2Axis * MAX_FREE_WHEEL_SPEED;
         leftY *= R2Axis * MAX_FREE_WHEEL_SPEED;
         rightX *= R2Axis * MAX_OMEGA_RAD_PER_SEC;
 
-        ChassisVelocities fieldRelativeSpeeds = new ChassisVelocities(leftX, leftY, rightX);
+        ChassisSpeeds fieldRelativeSpeeds = new ChassisSpeeds(leftX, leftY, rightX);
 
         // uses the field heading. The raw gyro is never reset, so it has an unknown offset from the field
         Rotation2d gyroAngle = driveBase.getHeading();
 
-        if(Robot.isBlueAlliance()) gyroAngle = gyroAngle.plus(Rotation2d.PI); // since 2027 +X points at the blue wall
+        if(Robot.isRedAlliance()) gyroAngle = gyroAngle.plus(Rotation2d.kPi); // +X points at the red wall, away from blue drivers
 
-        ChassisVelocities robotRelativeSpeeds = fieldRelativeSpeeds.toRobotRelative(gyroAngle);
+        ChassisSpeeds robotRelativeSpeeds = ChassisSpeeds.fromFieldRelativeSpeeds(fieldRelativeSpeeds, gyroAngle);
 
         //drives the robot with the values
         driveBase.drive(robotRelativeSpeeds);
@@ -84,6 +86,6 @@ public class DriveCommand extends Command {
     // the motors keep their last speed, so without this the robot keeps driving when another command takes over
     @Override
     public void end(boolean interrupted) {
-        driveBase.drive(new ChassisVelocities());
+        driveBase.drive(new ChassisSpeeds());
     }
 }
