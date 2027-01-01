@@ -380,11 +380,13 @@ public abstract class MarinersController {
                 boolean canGoDown = position > softLimits[0];
 
                 if((setpoint.position > 0 && !canGoUp) || (setpoint.position < 0 && !canGoDown)){
+                    arbitraryFeedForward = 0;
                     setpoint = new TrapezoidProfile.State(0, 0);
                 }
                 // without this, a velocity profile speeds up again in the next loop
                 if(controlMode == ControlMode.ProfiledVelocity &&
                         ((goal.position > 0 && !canGoUp) || (goal.position < 0 && !canGoDown))){
+                    arbitraryFeedForward = 0;
                     goal = new TrapezoidProfile.State(0, 0);
                 }
             }

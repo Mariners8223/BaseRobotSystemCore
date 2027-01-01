@@ -223,6 +223,7 @@ public class MarinersTalonFX extends MarinersController {
                 .withKD(pidfgains.getD());
 
         MotionMagicConfigs ramp = config.MotionMagic
+                .withMotionMagicCruiseVelocity(pidfgains.getMaxVelocity())
                 .withMotionMagicAcceleration(pidfgains.getMaxAcceleration())
                 .withMotionMagicJerk(pidfgains.getMaxJerk());
 

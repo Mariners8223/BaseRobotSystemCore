@@ -16,9 +16,11 @@ public class testConstants {
     public static final double ka = 0.0273;
     public static final double kg = 0;
 
+    public static final double MOTION_MAGIC_VELOCITY = 5;
     public static final double MOTION_MAGIC_ACCELERATION = 50;
     public static final double MOTION_MAGIC_JERK = 500;
-    public static final double[] limits = {0, MOTION_MAGIC_ACCELERATION, MOTION_MAGIC_JERK};
+
+    public static final double[] limits = {MOTION_MAGIC_VELOCITY, MOTION_MAGIC_ACCELERATION, MOTION_MAGIC_JERK};
 
     public static final FFGains FF_GAINS = new FFGains(ks, kv, ka, kg, GravityType.NONE);
     public static final PIDFGains PIDF_GAINS = new PIDFGains(kp, ki, kd, FF_GAINS, limits);
