@@ -17,7 +17,7 @@ Everything is after the gear ratio, so it describes the mechanism and not the mo
 
 ## Steps
 1. **Feedforward first.** Run SysId in both directions, quasistatic and dynamic, and open the log in the SysId
-   tool. `ExampleFlywheel` shows how to add SysId to a subsystem. Put kS, kV and kA in `FFGains`. Arms and
+   tool. The template in [add-a-subsystem](add-a-subsystem.md#template) shows how to add SysId. Put kS, kV and kA in `FFGains`. Arms and
    elevators also need kG and a `GravityType`.
 2. **Check it without PID.** With kP = 0, the velocity should already be close to the target.
 3. **Raise kP** until it reaches the target quickly, and lower it if it shakes. Add kD only if it overshoots.

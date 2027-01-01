@@ -2,6 +2,7 @@ package frc.robot.subsystems.DriveTrain;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import org.wpilib.math.kinematics.SwerveModuleVelocity;
 import frc.SimTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -127,5 +128,33 @@ class DriveBaseTest extends SimTest {
         step(0.1);
 
         assertEquals(heading, driveBase.getHeading().getDegrees(), 0.1);
+    }
+
+    // the Options button says where the driver is, also when the pose was already known
+    @Test
+    void resetDirectionReplacesAKnownHeading() {
+        step(0.1);
+        driveBase.reset(new Pose2d(1, 2, Rotation2d.fromDegrees(30)));
+        CommandScheduler.getInstance().schedule(driveBase.resetOnlyDirection());
+        step(0.1);
+
+        setAlliance(AllianceStationID.BLUE_1);
+        step(0.1);
+
+        assertEquals(180, Math.abs(driveBase.getHeading().getDegrees()), 0.1);
+    }
+
+    @Test
+    void noticesASlippingWheel() {
+        step(0.1);
+        assertEquals(Double.POSITIVE_INFINITY, driveBase.getSecondsSinceOdometryUntrusted(), "nothing happened yet");
+
+        // one wheel spins while the others stand still
+        SwerveModuleVelocity still = new SwerveModuleVelocity(0, Rotation2d.ZERO);
+        SwerveModuleVelocity[] volts = {new SwerveModuleVelocity(6, Rotation2d.ZERO), still, still, still};
+        CommandScheduler.getInstance().schedule(Commands.run(() -> driveBase.driveSysID(volts), driveBase));
+        step(1);
+
+        assertEquals(0, driveBase.getSecondsSinceOdometryUntrusted(), 0.05);
     }
 }

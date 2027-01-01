@@ -3,6 +3,8 @@
 The tests can't check wiring, inversion, encoder offsets or real gains. Go in this order after a new robot,
 new wiring, or a change in the motor library. **A person does this, not an agent.**
 
+For the first time with a Systemcore, use the longer [Systemcore chassis test](systemcore-chassis-test.md).
+
 ## Before enabling
 - [ ] `.\gradlew build` passes
 - [ ] Wheels off the ground, nobody touching the robot, one person ready to disable

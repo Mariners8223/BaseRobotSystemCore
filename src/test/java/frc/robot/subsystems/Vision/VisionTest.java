@@ -144,4 +144,28 @@ class VisionTest extends SimTest {
         assertEquals(2, see(goodFrameAt(now - 0.02)));
         assertTrue(accepted.get(0).timeStamp() < accepted.get(1).timeStamp());
     }
+
+    @Test
+    void rejectsPosesBehindTheSideWall() {
+        VisionFrame good = goodFrame();
+        VisionFrame outside = new VisionFrame(true, good.timeStamp(), 0, new Pose3d(2, 10, 0, new Rotation3d()), 0,
+                good.reprojectionError(), good.estimationType(), good.averageTargetDistance(), good.tagCount());
+
+        assertEquals(0, see(outside));
+    }
+
+    @Test
+    void isNotConfidentAfterAHitUntilTheNextGoodFrame() {
+        step(5);
+        see(goodFrame());
+        assertTrue(vision.isPoseConfident());
+
+        secondsSinceHit = 0;
+        see();
+        assertFalse(vision.isPoseConfident(), "the hit was after the last frame");
+
+        secondsSinceHit = 1;
+        see(goodFrame());
+        assertTrue(vision.isPoseConfident());
+    }
 }

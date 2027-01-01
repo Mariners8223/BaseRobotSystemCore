@@ -19,6 +19,7 @@ import com.revrobotics.spark.config.SparkMaxConfig;
 import com.revrobotics.spark.FeedbackSensor;
 import com.revrobotics.spark.config.SparkBaseConfig.IdleMode;
 
+import org.wpilib.driverstation.RobotState;
 import org.wpilib.hardware.bus.CANPort;
 import org.wpilib.math.trajectory.TrapezoidProfile;
 import frc.util.CanConfig;
@@ -71,11 +72,19 @@ public class MarinersSparkBase extends MarinersController {
      */
     private final MotorType type;
 
+    /**
+     * if the settings were already saved on the motor (see {@link #update()})
+     */
+    private boolean isConfigSaved = false;
+
     public static final double ENERGY_LOSS_WATTS = 1;
 
     // position and velocity need different gains, because the motor measures velocity in rotations per minute
     private static final ClosedLoopSlot POSITION_SLOT = ClosedLoopSlot.kSlot0;
     private static final ClosedLoopSlot VELOCITY_SLOT = ClosedLoopSlot.kSlot1;
+
+    // the motor counts the time of I and D in milliseconds, and we use seconds
+    private static final double MS_PER_SECOND = 1000;
 
     /**
      * sets the measurements for the motor controller using the built-in encoder
@@ -411,6 +420,28 @@ public class MarinersSparkBase extends MarinersController {
     }
 
 
+    /**
+     * also saves the settings on the motor, the first time the robot is disabled after startup.
+     * Without this, a motor that loses power for a moment forgets its inversion, current limits and leader.
+     * Saving blocks the motor, so it never happens while enabled, and later changes (like pid tuning) are not saved
+     */
+    @Override
+    public void update() {
+        super.update();
+
+        if (isConfigSaved || !RobotState.isDisabled()) return;
+        isConfigSaved = true; // also if it fails, because trying again every loop would block the robot
+
+        REVLibError error = motor.configure(config, ResetMode.kNoResetSafeParameters, PersistMode.kPersistParameters);
+
+        reportError("Error saving motor settings", error);
+    }
+
+    /** @return true after the settings were saved on the motor */
+    boolean isConfigSaved() {
+        return isConfigSaved;
+    }
+
     private void reportError(String message, REVLibError error){
         if(error != REVLibError.kOk) super.reportError(message, error.name());
         else super.clearError(message);
@@ -490,12 +521,14 @@ public class MarinersSparkBase extends MarinersController {
         double toMotor = 1 / measurements.getGearRatio() / 12;
         double iZone = Double.isFinite(gains.getIZone()) ? gains.getIZone() * measurements.getGearRatio() : 0; // 0 is no limit
 
-        controller.pid(gains.getP() * toMotor, gains.getI() * toMotor, gains.getD() * toMotor, POSITION_SLOT);
+        controller.pid(gains.getP() * toMotor, gains.getI() * toMotor / MS_PER_SECOND,
+                gains.getD() * toMotor * MS_PER_SECOND, POSITION_SLOT);
         controller.iZone(iZone, POSITION_SLOT);
 
         // the motor measures velocity in rotations per minute, and we use rotations per second
         toMotor /= 60;
-        controller.pid(gains.getP() * toMotor, gains.getI() * toMotor, gains.getD() * toMotor, VELOCITY_SLOT);
+        controller.pid(gains.getP() * toMotor, gains.getI() * toMotor / MS_PER_SECOND,
+                gains.getD() * toMotor * MS_PER_SECOND, VELOCITY_SLOT);
         controller.iZone(iZone * 60, VELOCITY_SLOT);
 
         REVLibError error = motor.configure(config, ResetMode.kNoResetSafeParameters, PersistMode.kNoPersistParameters);
@@ -509,7 +542,8 @@ public class MarinersSparkBase extends MarinersController {
 
         ClosedLoopConfig controller = config.closedLoop;
 
-        controller.outputRange(-Math.abs(min) / 12, max / 12);
+        controller.outputRange(-Math.abs(min) / 12, max / 12, POSITION_SLOT);
+        controller.outputRange(-Math.abs(min) / 12, max / 12, VELOCITY_SLOT);
 
         REVLibError error = motor.configure(config, ResetMode.kNoResetSafeParameters, PersistMode.kNoPersistParameters);
 

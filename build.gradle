@@ -107,15 +107,27 @@ dependencies {
     simulationRelease wpi.sim.enableRelease()
 
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.1'
-    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testImplementation 'org.junit.platform:junit-platform-launcher' // TestTheTests starts tests with it
 
     def akitJson = new groovy.json.JsonSlurper().parseText(new File(projectDir.getAbsolutePath() + "/vendordeps/AdvantageKit.json").text)
     annotationProcessor "org.littletonrobotics.akit:akit-processor:$akitJson.version"
 }
 
 test {
-    useJUnitPlatform()
+    useJUnitPlatform { excludeTags 'testTheTests' }
     systemProperty 'junit.jupiter.extensions.autodetection.enabled', 'true'
+}
+
+// Breaks the robot code on purpose and checks that the tests notice (see src/test/java/frc/TestTheTests.java).
+// It takes a few minutes, so it isn't part of build.
+tasks.register('testTheTests', Test) {
+    description = 'Checks that the tests fail when the robot code is broken.'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'testTheTests' }
+    outputs.upToDateWhen { false }
+    testLogging { events 'passed', 'failed'; exceptionFormat = 'full' }
 }
 
 // Simulation configuration (e.g. environment variables).
@@ -127,6 +139,7 @@ application.mainClass = ROBOT_MAIN_CLASS
 deployArtifact.configureApplication(application)
 wpi.java.configureApplication(application)
 wpi.java.configureTestTasks(test)
+wpi.java.configureTestTasks(testTheTests)
 
 jar {
     from('src') { into 'backup/src' }

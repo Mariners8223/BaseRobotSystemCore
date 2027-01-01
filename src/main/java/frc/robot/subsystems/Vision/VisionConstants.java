@@ -68,7 +68,7 @@ public class VisionConstants {
 
        // The comment below says this camera points backwards, but its yaw is 0 (forward). If it points backwards, the yaw must be 180.
        // To check: compare "Vision/Right Camera/Accepted Poses" with "Vision/Front Camera/Accepted Poses" in AdvantageScope.
-       POINTING_OUT_CAMERA("Right Camera", //this camera will be placed on the side of the shooter, pointing backwards
+       POINTING_OUT_CAMERA("Right Camera", //this camera will be placed on the side, pointing backwards
            new Transform3d(
                0.23554, -0.26835, 0.47246,
                new Rotation3d(UnitConversions.degreesToRadians(0), UnitConversions.degreesToRadians(-10), UnitConversions.degreesToRadians(0))), // TODO verify yaw (0 vs 180)

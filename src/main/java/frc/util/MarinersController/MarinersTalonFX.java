@@ -7,6 +7,7 @@ import com.ctre.phoenix6.configs.CurrentLimitsConfigs;
 import com.ctre.phoenix6.configs.MotionMagicConfigs;
 import com.ctre.phoenix6.configs.MotorOutputConfigs;
 import com.ctre.phoenix6.configs.Slot0Configs;
+import com.ctre.phoenix6.configs.Slot1Configs;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.controls.*;
 import com.ctre.phoenix6.hardware.TalonFX;
@@ -35,6 +36,9 @@ public class MarinersTalonFX extends MarinersController {
     private static final int MOTOR_VOLTAGE_UPDATE_HZ = 50;
     private static final int DUTY_CYCLE_UPDATE_HZ = 100;
 
+    // the gains of Motion Magic have other units and include the feed forward, so they are not in slot 0 with the normal ones
+    private static final int MOTION_MAGIC_SLOT = 1;
+
     /**
      * the TalonFX motor controller
      */
@@ -62,8 +66,8 @@ public class MarinersTalonFX extends MarinersController {
     private final DutyCycleOut dutyCycleRequest = new DutyCycleOut(0);
     private final StaticBrake brakeRequest = new StaticBrake();
     private final CoastOut coastRequest = new CoastOut();
-    private final MotionMagicVoltage motionMagicPositionRequest = new MotionMagicVoltage(0);
-    private final MotionMagicVelocityVoltage motionMagicVelocityRequest = new MotionMagicVelocityVoltage(0);
+    private final MotionMagicVoltage motionMagicPositionRequest = new MotionMagicVoltage(0).withSlot(MOTION_MAGIC_SLOT);
+    private final MotionMagicVelocityVoltage motionMagicVelocityRequest = new MotionMagicVelocityVoltage(0).withSlot(MOTION_MAGIC_SLOT);
 
     /**
      * create a new measurement object for the motor
@@ -214,7 +218,7 @@ public class MarinersTalonFX extends MarinersController {
     @Override
     protected void setMotionMagicMotor(PIDFGains pidfgains) {
         // part of config, so that applying the whole config later doesn't erase the gains
-        Slot0Configs slot0 = config.Slot0
+        Slot1Configs slot1 = config.Slot1
                 .withKS(pidfgains.getFGains().getS())
                 .withKV(pidfgains.getFGains().getV())
                 .withKA(pidfgains.getFGains().getA())
@@ -223,10 +227,11 @@ public class MarinersTalonFX extends MarinersController {
                 .withKD(pidfgains.getD());
 
         MotionMagicConfigs ramp = config.MotionMagic
+                .withMotionMagicCruiseVelocity(pidfgains.getMaxVelocity())
                 .withMotionMagicAcceleration(pidfgains.getMaxAcceleration())
                 .withMotionMagicJerk(pidfgains.getMaxJerk());
 
-        reportError("Error setting Motion Magic gains", motor.getConfigurator().apply(slot0));
+        reportError("Error setting Motion Magic gains", motor.getConfigurator().apply(slot1));
         reportError("Error setting Motion Magic limits", motor.getConfigurator().apply(ramp));
     }
 

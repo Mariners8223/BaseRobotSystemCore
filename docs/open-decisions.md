@@ -21,5 +21,6 @@ These are known and stay as they are. Don't report or change them unless someone
 Delete a line when it is done.
 - Measure `POINTING_OUT_CAMERA` on the robot: its comment says it points backwards, but its yaw is 0.
 - Spark control on the motor was never tested on a real Spark.
+- Check that a Spark keeps its settings when only the motor loses power: simulation can't do that. They are saved once, when the robot is first disabled after startup.
 - There is no autonomous command or chooser yet.
 - PhotonVision and PathPlanner need their 2027 libraries. Until then the cameras don't work.

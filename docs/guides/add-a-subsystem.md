@@ -1,7 +1,7 @@
 # Add a subsystem
 
-Copy `src/main/java/frc/robot/subsystems/ExampleFlywheel` and its test in `src/test/java`. Every mechanism has
-the same parts:
+The base has no mechanisms, only the drive base and vision. Every mechanism you add has the same parts
+(there is a [template](#template) below):
 
 | File | Job |
 |---|---|
@@ -16,7 +16,8 @@ the same parts:
 and in log replay, where the inputs come from a match we already played.
 
 ## Steps
-1. Copy the folder and rename everything. The class `XInputsAutoLogged` is generated when you compile.
+1. Make a folder in `frc/robot/subsystems`, and one for the test in `src/test/java`. Copy the template into them and
+   rename everything. The class `XInputsAutoLogged` is generated when you compile.
 2. Set the constants. Check that no other device on the same CAN port uses the ID. The drive IDs are in
    `DevBotConstants`, and the gyro is in `DriveBaseConstants`.
 3. In `XIO`, keep only the inputs and actions this mechanism needs. Give the methods empty defaults, because
@@ -26,15 +27,177 @@ and in log replay, where the inputs come from a match we already played.
 5. Write the test before you connect it to a button. Extend `frc.SimTest`, schedule a command, call
    `step(seconds)` and check the result.
 6. Create the subsystem in `RobotContainer` and add its buttons in `configureBindings()`.
-7. Run `.\gradlew build`.
+7. Add `XIOReal` to `RealHardwareTest`, and a break for every new test to `CodeBreaks`.
+8. Run `.\gradlew build` and `.\gradlew testTheTests`.
+
+## Template
+A roller with one motor, to copy from. The code was compiled and tested, without the imports: let VS Code add them
+(`ControllerLocation` and `ControlMode` are inside `MarinersController`, and `MOTOR_ID`, `GAINS` and the others
+are static imports from `RollerConstants`).
+
+### `RollerConstants`
+```java
+final class RollerConstants {
+    static final int MOTOR_ID = 40;
+
+    // from SysId, in volts and rotations
+    static final double KS = 0.006;
+    static final double KV = 0.114;
+    static final double KA = 0.005;
+    static final PIDFGains GAINS = new PIDFGains(0.05, 0, 0, new FFGains(KS, KV, KA));
+
+    // max acceleration (rotations per second^2) and max jerk (rotations per second^3)
+    static final TrapezoidProfile.Constraints PROFILE = new TrapezoidProfile.Constraints(100, 1000);
+
+    static final int STATOR_CURRENT_LIMIT = 40; // amps
+    static final int SUPPLY_CURRENT_LIMIT = 30; // amps
+
+    private RollerConstants() {}
+}
+```
+
+### `RollerIO`
+```java
+public interface RollerIO {
+    @AutoLog
+    class RollerInputs {
+        public double velocity = 0; // rotations per second
+    }
+
+    default void updateInputs(RollerInputs inputs) {}
+
+    /** @param velocity in rotations per second */
+    default void setVelocity(double velocity) {}
+
+    default void setVoltage(double volts) {}
+
+    default void stop() {}
+}
+```
+
+### `RollerIOReal`
+```java
+class RollerIOReal implements RollerIO {
+    private final MarinersTalonFX motor =
+            new MarinersTalonFX("Roller/Motor", ControllerLocation.RIO, MOTOR_ID, GAINS);
+
+    RollerIOReal() {
+        motor.setProfile(PROFILE);
+        motor.setCurrentLimits(STATOR_CURRENT_LIMIT, SUPPLY_CURRENT_LIMIT);
+    }
+
+    @Override
+    public void updateInputs(RollerInputs inputs) {
+        inputs.velocity = motor.getVelocity();
+    }
+
+    @Override
+    public void setVelocity(double velocity) {
+        motor.setReference(velocity, ControlMode.ProfiledVelocity);
+    }
+
+    @Override
+    public void setVoltage(double volts) {
+        motor.setVoltage(volts);
+    }
+
+    @Override
+    public void stop() {
+        motor.stopMotor();
+    }
+}
+```
+
+### `RollerIOSim`
+```java
+class RollerIOSim implements RollerIO {
+    // the simulated motor needs kV and kA in radians
+    private final MarinersSimMotor motor = new MarinersSimMotor("Roller/Motor", DCMotor.getKrakenX60(1),
+            KV / (2 * Math.PI), KA / (2 * Math.PI), 1, 1);
+
+    RollerIOSim() {
+        motor.setPIDF(GAINS);
+        motor.setProfile(PROFILE);
+    }
+
+    // the methods are the same as in RollerIOReal
+}
+```
+
+### `Roller`
+```java
+public class Roller extends SubsystemBase {
+    private final RollerIO io;
+    private final RollerInputsAutoLogged inputs = new RollerInputsAutoLogged();
+    private final SysIdRoutine sysId;
+
+    public Roller() {
+        if (RobotBase.isReal()) io = new RollerIOReal();
+        else if (ROBOT_TYPE == RobotType.REPLAY) io = new RollerIO() {};
+        else io = new RollerIOSim();
+
+        sysId = new SysIdRoutine(
+                new SysIdRoutine.Config(null, null, null,
+                        state -> Logger.recordOutput("SysIDStates/Roller", state.toString())),
+                new SysIdRoutine.Mechanism(voltage -> io.setVoltage(voltage.in(Units.Volts)),
+                        null, // AdvantageKit already logs the motor
+                        this));
+    }
+
+    @Override
+    public void periodic() {
+        io.updateInputs(inputs);
+        Logger.processInputs(getName(), inputs);
+    }
+
+    /** Spins until the command ends, and then stops. */
+    public Command spinAt(double velocity) {
+        return runEnd(() -> io.setVelocity(velocity), io::stop).withName("Spin At " + velocity);
+    }
+
+    public Command sysIdDynamic(SysIdRoutine.Direction direction) {
+        return sysId.dynamic(direction); // and the same with quasistatic
+    }
+
+    /** @return the measured speed in rotations per second */
+    public double getVelocity() {
+        return inputs.velocity;
+    }
+}
+```
+
+### `RollerTest`
+```java
+class RollerTest extends SimTest {
+    private Roller roller;
+
+    @BeforeEach
+    void createRoller() {
+        roller = new Roller();
+    }
+
+    @Test
+    void reachesTheSpeedAndStopsWhenTheCommandEnds() {
+        Command spin = roller.spinAt(50);
+
+        CommandScheduler.getInstance().schedule(spin);
+        step(2);
+        assertEquals(50, roller.getVelocity(), 1);
+
+        CommandScheduler.getInstance().cancel(spin);
+        step(2);
+        assertEquals(0, roller.getVelocity(), 0.5);
+    }
+}
+```
 
 ## Commands
-Create commands with methods in the subsystem, such as `flywheel.spinAt(50)`. Subsystems should not change
+Create commands with methods in the subsystem, such as `roller.spinAt(50)`. Subsystems should not change
 each other. Combine them in `RobotContainer`, or in `frc/robot/commands` when the logic is long:
 
 ```java
-// spin up, and shoot only when the speed is right
-flywheel.spinAt(50).alongWith(Commands.waitUntil(flywheel::isReady).andThen(feeder.feed()));
+// spin the roller, and start the other mechanism only when the roller is fast enough
+roller.spinAt(50).alongWith(Commands.waitUntil(() -> roller.getVelocity() > 49).andThen(other.run()));
 ```
 
 Every command that spins or drives something needs an end that stops it. `runEnd(...)` does that. A mechanism that

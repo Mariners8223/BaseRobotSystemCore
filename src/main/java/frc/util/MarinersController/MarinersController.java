@@ -343,6 +343,17 @@ public abstract class MarinersController {
     private volatile PIDFGains currentGains;
 
     /**
+     * the gains of motion magic (null until {@link #setMotionMagic(PIDFGains)} is called)
+     * separate from currentGains, because they are in motor rotations and the normal control modes don't use them
+     */
+    private volatile PIDFGains motionMagicGains;
+
+    /**
+     * only holds the P, I and D of motion magic while tuning, the motor controller does the calculation
+     */
+    private volatile PIDController motionMagicTuner;
+
+    /**
      * the arbitrary feed forward used for using a feed forward that is set by the reference
      */
     private double arbitraryFeedForward = 0;
@@ -355,12 +366,18 @@ public abstract class MarinersController {
 
         measurements.update(dt);
 
-        if (isRunningPIDTuning && (location == ControllerLocation.MOTOR || motionMagicEnabled)) {
+        if (isRunningPIDTuning && location == ControllerLocation.MOTOR && pidController != null) {
             PIDFGains newGains = currentGains.withPID(pidController);
             if (!newGains.equals(currentGains)) {
-                if (motionMagicEnabled) setMotionMagicMotor(newGains);
-                else setPIDFMotor(newGains);
+                setPIDFMotor(newGains);
                 currentGains = newGains;
+            }
+        }
+        if (isRunningPIDTuning && motionMagicEnabled) {
+            PIDFGains newGains = motionMagicGains.withPID(motionMagicTuner);
+            if (!newGains.equals(motionMagicGains)) {
+                setMotionMagicMotor(newGains);
+                motionMagicGains = newGains;
             }
         }
         double output;
@@ -382,6 +399,7 @@ public abstract class MarinersController {
 
                 if((setpoint.position > 0 && !canGoUp) || (setpoint.position < 0 && !canGoDown)){
                     setpoint = new TrapezoidProfile.State(0, 0);
+                    arbitraryFeedForward = 0; // the acceleration also pushes past the limit
                 }
                 // without this, a velocity profile speeds up again in the next loop
                 if(controlMode == ControlMode.ProfiledVelocity &&
@@ -623,10 +641,10 @@ public abstract class MarinersController {
     /**
      * gets the current PID gains of the controller (will only include P, I, D, maybe F)
      *
-     * @return the current PID gains of the controller
+     * @return the current PID gains of the controller (the motion magic gains, if those are the only ones)
      */
     public PIDFGains getPIDF() {
-        return currentGains;
+        return currentGains != null ? currentGains : motionMagicGains;
     }
 
     /**
@@ -647,7 +665,9 @@ public abstract class MarinersController {
             if (wrappingMinMax != null && controlMode.isPositionControl())
                 target = calculatePositionWrapping(measurement, target);
 
-            return Math.abs(target - measurement) <= currentGains.getTolerance();
+            PIDFGains gains = motionMagicEnabled && controlMode.needMotionProfile() ? motionMagicGains : currentGains;
+
+            return Math.abs(target - measurement) <= gains.getTolerance();
         } finally {
             setpointLock.unlock();
         }
@@ -918,15 +938,15 @@ public abstract class MarinersController {
      * on other motors the profiled control modes will not send any output
      *
      * @param gains the pid gains, feed forward, max acceleration, and max jerk of the controller
-     *              (the units are motor rotations, before gear ratio) (the max velocity is not used)
+     *              (the units are motor rotations, before gear ratio)
+     *              (ProfiledPosition doesn't move without a max velocity, ProfiledVelocity doesn't use it)
      * @throws NullPointerException if the gains are null
      */
     public void setMotionMagic(PIDFGains gains) {
         Objects.requireNonNull(gains, "Gains cannot be null");
 
-        // atSetpoint() and pid tuning use these
-        currentGains = gains;
-        pidController = gains.createPIDController(1 / RUN_HZ);
+        motionMagicGains = gains;
+        motionMagicTuner = gains.createPIDController(1 / RUN_HZ);
 
         setMotionMagicMotor(gains);
         motionMagicEnabled = true;
@@ -1165,7 +1185,8 @@ public abstract class MarinersController {
     public void startPIDTuning() {
         isRunningPIDTuning = true;
 
-        Tunables.publish(name + "PID", pidController);
+        if (pidController != null) Tunables.publish(name + "PID", pidController);
+        if (motionMagicTuner != null) Tunables.publish(name + "MotionMagicPID", motionMagicTuner);
     }
 
     /**

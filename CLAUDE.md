@@ -14,6 +14,8 @@ We use WPILib **Commands V2**. Do not use Commands V3, and do not migrate code t
 - Compile: `.\gradlew compileJava`
 - Build and run tests: `.\gradlew build`
 - Run the tests: `.\gradlew test`. One class: `.\gradlew test --tests "*DriveBaseTest"`
+- Test the tests: `.\gradlew testTheTests` breaks the robot code on purpose and checks that the tests notice (3 minutes).
+  Every test needs a break in `src/test/java/frc/CodeBreaks.java`. If a break isn't noticed, fix the test, not the break.
 - Simulate: `.\gradlew simulateJava`
 - Deploy: `.\gradlew deploy` puts code on a real robot. Only run it when asked.
 
@@ -32,8 +34,7 @@ Read the one that fits before you start:
 
 ## Layout
 - `frc/robot/RobotContainer`: creates the subsystems and connects the buttons
-- `frc/robot/subsystems`, `frc/robot/commands`: robot code
-- `frc/robot/subsystems/ExampleFlywheel`: the example to copy for a new mechanism. Not connected to the robot
+- `frc/robot/subsystems`, `frc/robot/commands`: robot code. Only the drive base and vision: mechanisms belong in the fork
 - `frc/util`: reusable code
 - `frc/util/MarinersController`: our motor library. Use it instead of using TalonFX or Spark
   objects directly in subsystems.
@@ -41,8 +42,8 @@ Read the one that fits before you start:
   (see `build.gradle`).
 
 ## Conventions
-- Hardware goes behind an IO class with real, sim and replay versions. Copy the pattern in
-  `ExampleFlywheel`.
+- Hardware goes behind an IO class with real, sim and replay versions. Copy the template in
+  `docs/guides/add-a-subsystem.md`.
 - Log inputs with AdvantageKit: `@AutoLog` and `Logger.processInputs`.
 - Motor position is in rotations and velocity in rotations per SECOND, after the gear ratio.
   Convert RPM first. Drive motors use meters and meters per second.

@@ -120,4 +120,17 @@ class RobotContainerTest extends SimTest {
 
         assertEquals(0, driveBase.getHeading().getDegrees(), 1);
     }
+
+    @Test
+    void r2SlowsDown() {
+        moveSticks(0, -1, 0);
+        step(2);
+        double fullSpeed = driveBase.getVelocity();
+
+        controller.setR2(1);
+        sendDriverStationData();
+        step(2);
+
+        assertEquals(fullSpeed / 2, driveBase.getVelocity(), 0.1);
+    }
 }

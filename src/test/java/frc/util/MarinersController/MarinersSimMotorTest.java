@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.concurrent.atomic.AtomicBoolean;
 import frc.SimTest;
 import frc.util.FFGains;
 import frc.util.MarinersController.MarinersController.ControlMode;
@@ -95,6 +96,18 @@ class MarinersSimMotorTest extends SimTest {
 
         motor.setReference(5, ControlMode.ProfiledVelocity);
         step(3);
+
+        assertTrue(motor.getPosition() > 5, "it has to reach the limit");
+        assertEquals(0, motor.getVelocity(), 0.05);
+    }
+
+    @Test
+    void softLimitAlsoStopsTheAccelerationOfAVelocity() {
+        motor.setPIDF(new PIDFGains(0.1, 0, 0, feedForward()));
+        motor.enableSoftLimits(-5, 5);
+
+        motor.setReference(20, ControlMode.Velocity, 50);
+        step(4);
 
         assertTrue(motor.getPosition() > 5, "it has to reach the limit");
         assertEquals(0, motor.getVelocity(), 0.05);
@@ -194,5 +207,83 @@ class MarinersSimMotorTest extends SimTest {
         step(0.1);
 
         assertEquals(0, motor.getVelocity(), 0.1);
+    }
+
+    @Test
+    void positionWrappingTakesTheShortWay() {
+        motor.setPIDF(new PIDFGains(10, 0, 0.5));
+        motor.enablePositionWrapping(-0.5, 0.5);
+        motor.setMotorEncoderPosition(0.4);
+
+        motor.setReference(-0.4, ControlMode.Position);
+        step(3);
+
+        assertEquals(0.6, motor.getPosition(), 0.05, "0.2 rotations forward, and not 0.8 back");
+    }
+
+    @Test
+    void maxOutputLimitsTheVoltage() {
+        motor.setPIDF(new PIDFGains(100, 0, 0));
+        motor.setMaxMinOutput(2, -2);
+
+        motor.setReference(1000, ControlMode.Velocity);
+        step(2);
+
+        assertEquals(2 / KV / (2 * Math.PI), motor.getVelocity(), 0.5, "the speed of 2 volts");
+    }
+
+    @Test
+    void positionStopsAtTheSoftLimit() {
+        motor.setPIDF(new PIDFGains(10, 0, 0.5));
+        motor.enableSoftLimits(-1, 1);
+
+        motor.setReference(3, ControlMode.Position);
+        step(3);
+
+        assertEquals(1, motor.getPosition(), 0.05);
+    }
+
+    @Test
+    void positionControlPushesAgainstFriction() {
+        motor.setPIDF(new PIDFGains(0, 0, 0, new FFGains(0.5, 0)));
+
+        motor.setReference(10, ControlMode.Position);
+        step(0.02);
+        assertEquals(0.5, motor.getFeedForward(), 1e-9);
+
+        motor.setReference(-10, ControlMode.Position);
+        step(0.02);
+        assertEquals(-0.5, motor.getFeedForward(), 1e-9);
+    }
+
+    // without P, only the feed forward can move the motor
+    @Test
+    void positionProfileIsFollowedByTheFeedForward() {
+        motor.setPIDF(new PIDFGains(0, 0, 0, feedForward()));
+        motor.setProfile(5, 10);
+
+        motor.setReference(3, ControlMode.ProfiledPosition);
+        step(3);
+
+        assertEquals(3, motor.getPosition(), 0.3);
+    }
+
+    // all the motors share one thread
+    @Test
+    void aCrashInOneMotorDoesNotStopTheOthers() {
+        AtomicBoolean isBroken = new AtomicBoolean(false);
+        MarinersSimMotor broken = new MarinersSimMotor("Broken Motor", DCMotor.getKrakenX60(1), KV, KA, 1, 1);
+        broken.setMeasurements(new MarinersMeasurements(() -> {
+            if (isBroken.get()) throw new IllegalStateException("this crash is part of the test");
+            return 0;
+        }, () -> 0, 1));
+        MarinersSimMotor next = new MarinersSimMotor("Next Motor", DCMotor.getKrakenX60(1), KV, KA, 1, 1);
+
+        isBroken.set(true);
+        next.setVoltage(2);
+        step(2);
+        isBroken.set(false); // the motor stays in the shared thread during the other tests
+
+        assertEquals(2 / KV / (2 * Math.PI), next.getVelocity(), 0.5);
     }
 }
