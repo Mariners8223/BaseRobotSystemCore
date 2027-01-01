@@ -1,6 +1,6 @@
 package frc.robot.subsystems.transfer;
 
-import edu.wpi.first.wpilibj2.command.Command;
+import org.wpilib.command2.Command;
 
 /** Runs the transfer and funnel backwards (eject). Never ends; stops them when ended. */
 public class TransferReverse extends Command {

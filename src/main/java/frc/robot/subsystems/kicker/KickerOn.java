@@ -1,6 +1,6 @@
 package frc.robot.subsystems.kicker;
 
-import edu.wpi.first.wpilibj2.command.Command;
+import org.wpilib.command2.Command;
 import frc.robot.subsystems.kicker.KickerConstants;
 import frc.robot.subsystems.kicker.KickerSubsystem;
 

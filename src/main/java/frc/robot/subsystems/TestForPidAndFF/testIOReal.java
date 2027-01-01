@@ -1,21 +1,14 @@
 package frc.robot.subsystems.TestForPidAndFF;
 
-import com.ctre.phoenix6.StatusCode;
-import com.ctre.phoenix6.configs.MotionMagicConfigs;
-import com.ctre.phoenix6.configs.Slot0Configs;
-import com.ctre.phoenix6.controls.MotionMagicVelocityVoltage;
-
 import org.littletonrobotics.junction.Logger;
 
 import frc.util.MarinersController.MarinersTalonFX;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.units.measure.Voltage;
+import org.wpilib.units.measure.Voltage;
 import frc.util.MarinersController.MarinersController.ControlMode;
 
 public class testIOReal implements testIO {
     private final MarinersTalonFX leadMotor;
     // private final MarinersTalonFX followerMotor;
-    private final MotionMagicVelocityVoltage velocityRequest = new MotionMagicVelocityVoltage(0);
 
     public testIOReal() {
         leadMotor = new MarinersTalonFX("Shooter/Lead flywheel Motor", testConstants.CONTROLLER_LOCATION,

@@ -2,16 +2,17 @@ package frc.robot.subsystems.kicker;
 
 import org.littletonrobotics.junction.Logger;
 
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import org.wpilib.command2.SubsystemBase;
+import org.wpilib.framework.RobotBase;
 
 /** The kicker: pushes the balls from the transfer into the flywheel. */
 public class KickerSubsystem extends SubsystemBase {
     private final KickerIO io;
     private final KickerIOInputsAutoLogged inputs = new KickerIOInputsAutoLogged();
 
-    /** Creates the kicker with the real hardware. */
+    /** Creates the kicker, with the real hardware only on the real robot. */
     public KickerSubsystem() {
-        io = new KickerIOReal();
+        io = RobotBase.isReal() ? new KickerIOReal() : new KickerIO() {};
     }
 
     /**

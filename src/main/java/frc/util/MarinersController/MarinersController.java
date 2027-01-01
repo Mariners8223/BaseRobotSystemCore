@@ -17,7 +17,6 @@ import org.littletonrobotics.junction.AutoLog;
 import org.littletonrobotics.junction.Logger;
 
 import java.util.Map;
-import java.security.MessageDigest;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
@@ -333,10 +332,11 @@ public abstract class MarinersController {
 
     /**
      * if motion magic is enabled
-     * when enabled, the profiled control modes run the motion profile on the motor controller instead of on the roborio
+     * when enabled, the profiled control modes run the motion profile on the motor controller instead of on the Systemcore
      * (can only be undone by restarting the code)
      */
-    private boolean motionMagicEnabled = false;
+    private volatile boolean motionMagicEnabled = false;
+
     /**
      * the current pid gains (used for pid tuning)
      */
@@ -356,7 +356,7 @@ public abstract class MarinersController {
         measurements.update(dt);
 
         if (isRunningPIDTuning && (location == ControllerLocation.MOTOR || motionMagicEnabled)) {
-            PIDFGains newGains = currentGains.withPID(pidController.getP(), pidController.getI(), pidController.getD());
+            PIDFGains newGains = currentGains.withPID(pidController);
             if (!newGains.equals(currentGains)) {
                 if (motionMagicEnabled) setMotionMagicMotor(newGains);
                 else setPIDFMotor(newGains);
@@ -432,7 +432,7 @@ public abstract class MarinersController {
             //calculate the feed forward
             if (ffController != null) {
                     feedForward = switch (controlMode) {
-                    // go to a position, no planned speed → only kS to beat friction
+                    // go to a position, no planned speed → kS to beat friction and kG to hold against gravity
                     case Position -> ffController.calculateStatic(setpoint.position - measurement, currentGains.getTolerance(), measurement);
 
                     // go to a position smoothly → v from the profile, a = change in v per loop
@@ -696,10 +696,14 @@ public abstract class MarinersController {
 
         Objects.requireNonNull(controlMode, "Control mode cannot be null");
 
-        if (controlMode.needPID()) Objects.requireNonNull(pidController, "PID control on mode requires pid gains");
+        // with motion magic, the motor controller has its own gains and profile
+        boolean isMotionMagic = motionMagicEnabled && controlMode.needMotionProfile();
 
-        if (controlMode.needMotionProfile() && !motionMagicEnabled)
-            Objects.requireNonNull(profile, "Profiled control mode requires a profile");
+        if (controlMode.needPID() && !isMotionMagic)
+            Objects.requireNonNull(pidController, "PID control on mode requires pid gains");
+
+        if (controlMode.needMotionProfile() && !isMotionMagic)
+            Objects.requireNonNull(profileConstraints, "Profiled control mode requires a profile");
 
         try {
             setpointLock.lock();
@@ -719,7 +723,8 @@ public abstract class MarinersController {
                 return;
             }
 
-            if (!motionMagicEnabled) startProfileFromMeasurement(controlMode);
+            if (!isMotionMagic) startProfileFromMeasurement(controlMode);
+            if (controlMode != this.controlMode && pidController != null) pidController.reset(); // forget the old integral
             this.controlMode = controlMode;
             this.arbitraryFeedForward = arbitraryFeedForward;
 
@@ -745,47 +750,7 @@ public abstract class MarinersController {
      * @param controlMode the control mode of the controller
      */
     public void setReference(double setpoint, ControlMode controlMode) {
-
-        Objects.requireNonNull(controlMode, "Control mode cannot be null");
-
-        if (!motionMagicEnabled) if (controlMode.needPID()) Objects.requireNonNull(pidController, "PID control on mode requires pid gains");
-
-        if (controlMode.needMotionProfile() && !motionMagicEnabled)
-            Objects.requireNonNull(profile, "Profiled control mode requires a profile");
-        
-        try {
-            setpointLock.lock();
-
-            if (RobotState.isDisabled()) {
-                if (this.controlMode != ControlMode.Stopped) {
-                    stopMotorOutput();
-                    this.controlMode = ControlMode.Stopped;
-
-                }
-                return;
-            }
-
-            if (controlMode == ControlMode.Follower) {
-                DriverStation.reportError("cannot set reference to a follower motor", true);
-                return;
-            }
-
-            if (!motionMagicEnabled) startProfileFromMeasurement(controlMode);
-            this.controlMode = controlMode;
-            this.arbitraryFeedForward = 0;
-
-            switch (controlMode) {
-                case Voltage -> this.setpoint.position = MathUtil.clamp(setpoint, maxMinOutput[1], maxMinOutput[0]);
-                case DutyCycle ->
-                        this.setpoint.position = MathUtil.clamp(setpoint, maxMinOutput[1] / 12, maxMinOutput[0] / 12);
-                case Position, Velocity -> this.setpoint.position = setpoint;
-                case ProfiledPosition, ProfiledVelocity -> this.goal = new TrapezoidProfile.State(setpoint, 0);
-                default -> stopMotorOutput();
-            }
-
-        } finally {
-            setpointLock.unlock();
-        }
+        setReference(setpoint, controlMode, 0);
     }
 
     /**
@@ -809,7 +774,7 @@ public abstract class MarinersController {
 
         if (!motionMagicEnabled) Objects.requireNonNull(pidController, "PID control on mode requires pid gains");
 
-        if (!motionMagicEnabled) Objects.requireNonNull(profile, "Profiled control mode requires a profile");
+        if (!motionMagicEnabled) Objects.requireNonNull(profileConstraints, "Profiled control mode requires a profile");
 
         try {
             setpointLock.lock();
@@ -829,8 +794,9 @@ public abstract class MarinersController {
                 DriverStationErrors.reportError("cannot set reference to a follower motor", true);
                 return;
             }
-            if (!motionMagicEnabled) startProfileFromMeasurement(controlMode);
 
+            if (!motionMagicEnabled) startProfileFromMeasurement(controlMode);
+            if (controlMode != this.controlMode && pidController != null) pidController.reset(); // forget the old integral
             this.controlMode = controlMode;
             this.goal = new TrapezoidProfile.State(goal.position, goal.velocity);
         } finally {
@@ -957,8 +923,13 @@ public abstract class MarinersController {
      */
     public void setMotionMagic(PIDFGains gains) {
         Objects.requireNonNull(gains, "Gains cannot be null");
-        motionMagicEnabled = true;
+
+        // atSetpoint() and pid tuning use these
+        currentGains = gains;
+        pidController = gains.createPIDController(1 / RUN_HZ);
+
         setMotionMagicMotor(gains);
+        motionMagicEnabled = true;
     }
 
     /**
@@ -1178,15 +1149,13 @@ public abstract class MarinersController {
         return softLimits != null;
     }
 
-    /**
-    * gets the feedforward in a function
-    */
-    public FFGains getFeedForward() {
-        return currentGains.getFGains();
+    /** @return the feed forward that was calculated in the last loop, in volts */
+    public double getFeedForward() {
+        return feedForward;
     }
 
     /**
-     * sends the pid to the smart dashboard
+     * sends the pid to the dashboard (the pid values are in Tunables, the feed forward is in Telemetry)
      * that way you can change the pid values on the fly
      * WARNING this will break the feed forward if it is not static (base on the measurement)
      * if using a controller that is on the rio, you can't stop the values from being updated on the board

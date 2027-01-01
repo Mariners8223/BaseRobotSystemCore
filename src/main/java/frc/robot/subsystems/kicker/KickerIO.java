@@ -2,7 +2,10 @@ package frc.robot.subsystems.kicker;
 
 import org.littletonrobotics.junction.AutoLog;
 
-/** Hardware layer of the kicker (pushes the balls into the flywheel). */
+/**
+ * Hardware layer of the kicker (pushes the balls into the flywheel).
+ * The methods do nothing by default, so {@code new KickerIO() {}} is used in simulation and replay.
+ */
 public interface KickerIO {
     /** Logged under "Shooter/Kicker". */
     @AutoLog
@@ -16,19 +19,19 @@ public interface KickerIO {
      * @param setpointRps the target speed (rotations per second)
      * @param ffVolts     the feedforward to add (volts)
      */
-    void setRPS(double setpointRps, double ffVolts);
+    default void setRPS(double setpointRps, double ffVolts) {}
 
     /**
      * Runs the kicker open loop.
      *
      * @param dutyCycle the output, -1 to 1
      */
-    void setDutyCycle(double dutyCycle);
+    default void setDutyCycle(double dutyCycle) {}
 
     /**
      * Reads the sensors.
      *
      * @param inputs the inputs to fill
      */
-    void update(KickerIOInputs inputs);
+    default void update(KickerIOInputs inputs) {}
 }

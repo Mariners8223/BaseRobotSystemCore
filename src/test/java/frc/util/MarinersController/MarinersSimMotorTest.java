@@ -181,4 +181,18 @@ class MarinersSimMotorTest extends SimTest {
         step(2);
         assertEquals(0, motor.getVelocity(), 0.1, "enabling again must not bring the old target back");
     }
+
+    @Test
+    void changingTheControlModeForgetsTheOldIntegral() {
+        motor.setPIDF(new PIDFGains(0, 1, 0));
+        motor.setReference(20, ControlMode.Velocity);
+        step(1);
+
+        motor.setVoltage(0);
+        step(3);
+        motor.setReference(0, ControlMode.Velocity);
+        step(0.1);
+
+        assertEquals(0, motor.getVelocity(), 0.1);
+    }
 }

@@ -1,14 +1,14 @@
 package frc.robot.subsystems.TestForPidAndFF;
 
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
-import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine.Direction;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.sysid.SysIdRoutine;
+import org.wpilib.command2.sysid.SysIdRoutine.Direction;
 import org.littletonrobotics.junction.Logger;
 
 public class testSysid {
     private final SysIdRoutine testRoutine;
 
-    private SysIdRoutine.Direction currentDirection = SysIdRoutine.Direction.kForward;
+    private SysIdRoutine.Direction currentDirection = SysIdRoutine.Direction.FORWARD;
 
 
     public testSysid(testSub test) {
@@ -23,16 +23,16 @@ public class testSysid {
                 ));
     }
     public Command getForwardRoutineDynamic() {
-        return testRoutine.dynamic(Direction.kForward);
+        return testRoutine.dynamic(Direction.FORWARD);
     }
     public Command getReverseRoutineDynamic() {
-        return testRoutine.dynamic(Direction.kReverse);
+        return testRoutine.dynamic(Direction.REVERSE);
     }
     public Command getForwardsRoutinequasistatic() {
-        return testRoutine.quasistatic(Direction.kForward);
+        return testRoutine.quasistatic(Direction.FORWARD);
     }
     public Command getReverseRoutinequasistatic() {
-        return testRoutine.quasistatic(Direction.kReverse);
+        return testRoutine.quasistatic(Direction.REVERSE);
     }
 
 }
