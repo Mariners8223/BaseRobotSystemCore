@@ -192,7 +192,7 @@ public class MarinersTalonFX extends MarinersController {
     }
 
     @Override
-    public void setMotionMagicMotor(PIDFGains pidfgains) {
+    protected void setMotionMagicMotor(PIDFGains pidfgains) {
         Slot0Configs gains = new Slot0Configs()
                 .withKS(pidfgains.getFGains().getS())
                 .withKV(pidfgains.getFGains().getV())

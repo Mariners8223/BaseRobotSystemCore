@@ -973,7 +973,7 @@ public abstract class MarinersController {
      * @param controlMode the control mode of the target (needs to be ProfiledPosition or ProfiledVelocity)
      * @param setpoint    the target in motor rotations or motor rotations per second (before gear ratio)
      */
-    public void setMotionMagicOutput(ControlMode controlMode, double setpoint) {
+    private void setMotionMagicOutput(ControlMode controlMode, double setpoint) {
         setControl(controlMode, setpoint);
     }
 

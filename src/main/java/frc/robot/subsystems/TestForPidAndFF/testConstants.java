@@ -18,9 +18,10 @@ public class testConstants {
 
     public static final double MOTION_MAGIC_ACCELERATION = 50;
     public static final double MOTION_MAGIC_JERK = 500;
+    public static final double[] limits = {0, MOTION_MAGIC_ACCELERATION, MOTION_MAGIC_JERK};
 
-    public static final FFGains FF_GAINS = new FFGains(ks,kv,ka,kg, GravityType.NONE);
-    public static final PIDFGains PIDF_GAINS = new PIDFGains(kp, ki, kd,FF_GAINS);
+    public static final FFGains FF_GAINS = new FFGains(ks, kv, ka, kg, GravityType.NONE);
+    public static final PIDFGains PIDF_GAINS = new PIDFGains(kp, ki, kd, FF_GAINS, limits);
 
     public static final MarinersController.ControllerLocation CONTROLLER_LOCATION = MarinersController.ControllerLocation.RIO;
     public static final int LEAD_MOTOR_ID = 19;

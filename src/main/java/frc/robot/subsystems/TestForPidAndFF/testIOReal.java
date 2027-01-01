@@ -19,10 +19,10 @@ public class testIOReal implements testIO {
 
     public testIOReal() {
         leadMotor = new MarinersTalonFX("Shooter/Lead flywheel Motor", testConstants.CONTROLLER_LOCATION,
-                testConstants.LEAD_MOTOR_ID, testConstants.PIDF_GAINS);
+                testConstants.LEAD_MOTOR_ID);
         leadMotor.setMotorInverted(true);
         leadMotor.setCurrentLimits(80,60 );
-        configureMotionMagic();
+        leadMotor.setMotionMagic(testConstants.PIDF_GAINS);
 
         // followerMotor = new MarinersTalonFX("Shooter/Follow flywheel Motor", testConstants.CONTROLLER_LOCATION,
         //         testConstants.FOLLOWER_MOTOR_ID);
@@ -30,39 +30,13 @@ public class testIOReal implements testIO {
         // followerMotor.setMotorAsFollower(leadMotor, true);
     }
 
-    private void configureMotionMagic() {
-        Slot0Configs gains = new Slot0Configs()
-                .withKS(testConstants.ks)
-                .withKV(testConstants.kv)
-                .withKA(testConstants.ka)
-                .withKP(testConstants.kp)
-                .withKI(testConstants.ki)
-                .withKD(testConstants.kd);
-
-        MotionMagicConfigs ramp = new MotionMagicConfigs()
-                .withMotionMagicAcceleration(testConstants.MOTION_MAGIC_ACCELERATION)
-                .withMotionMagicJerk(testConstants.MOTION_MAGIC_JERK);
-
-        checkStatus("gains", leadMotor.getMotor().getConfigurator().apply(gains));
-        checkStatus("ramp limits", leadMotor.getMotor().getConfigurator().apply(ramp));
-    }
-
-    private void checkStatus(String what, StatusCode status) {
-        if (!status.isOK()) {
-            DriverStation.reportError("Error setting flywheel Motion Magic " + what + ": " + status.getName(), false);
-        }
-    }
-
     public void setVoltage(Voltage voltage) {
         leadMotor.setVoltage(voltage);
     }
     public void setReference(double RPM) {
-        if (leadMotor.getControlMode() != ControlMode.Stopped) {
-            leadMotor.stopMotor();
-        }
-        double targetRps = RPM / 60.0;
-        leadMotor.getMotor().setControl(velocityRequest.withVelocity(targetRps));
-        Logger.recordOutput("Flywheel/TargetRPS", targetRps);
+        leadMotor.setReference(RPM/60, ControlMode.ProfiledVelocity);
+
+        Logger.recordOutput("Flywheel/TargetRPS", RPM/60);
     }
     public void stop() {
         leadMotor.stopMotor();
