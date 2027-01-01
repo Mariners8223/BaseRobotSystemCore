@@ -93,7 +93,7 @@ public abstract class SwerveModuleIO{
      * @return the configured CANCoder
      */
     protected CANcoder configCANCoder(int absEncoderID, double absoluteEncoderZeroOffset, int updateRate) {
-        CANcoder canCoder = new CANcoder(absEncoderID, CanConfig.ctreBus(CanConfig.DEFAULT_PORT));
+        CANcoder canCoder = new CANcoder(absEncoderID, CanConfig.ctreBus(CanConfig.CTRE_PORT));
 
         CANcoderConfiguration config = new CANcoderConfiguration();
         canCoder.getConfigurator().apply(config);

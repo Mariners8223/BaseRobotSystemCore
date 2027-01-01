@@ -87,6 +87,7 @@ public class MarinersTalonFX extends MarinersController {
      * @param gearRatio the gear ratio of the motor
      */
     public MarinersTalonFX(String name, ControllerLocation location, CANPort canPort, int id, double gearRatio){
+        CanConfig.checkCtrePort(canPort); // before super(), which already adds the motor to the control loop
         super(name, location);
 
         this.motor = createMotor(canPort, id);
@@ -105,7 +106,7 @@ public class MarinersTalonFX extends MarinersController {
     }
 
     public MarinersTalonFX(String name, ControllerLocation location, int id, double gearRatio){
-        this(name, location, CanConfig.DEFAULT_PORT, id, gearRatio);
+        this(name, location, CanConfig.CTRE_PORT, id, gearRatio);
     }
 
     /**
@@ -135,7 +136,7 @@ public class MarinersTalonFX extends MarinersController {
      * @param gearRatio the gear ratio of the motor
      */
     public MarinersTalonFX(String name, ControllerLocation location, int id, PIDFGains gains, double gearRatio){
-        this(name, location, CanConfig.DEFAULT_PORT, id, gains, gearRatio);
+        this(name, location, CanConfig.CTRE_PORT, id, gains, gearRatio);
     }
 
     /**

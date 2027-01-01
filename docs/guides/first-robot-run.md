@@ -6,6 +6,10 @@ new wiring, or a change in the motor library. **A person does this, not an agent
 ## Before enabling
 - [ ] `.\gradlew build` passes
 - [ ] Wheels off the ground, nobody touching the robot, one person ready to disable
+- [ ] Only TalonFX, CANcoder and Pigeon 2 are wired to `CAN_S2`. REV, power distribution (PDH or PDP) and pneumatics
+      are on `CAN_S4`
+- [ ] CTRE's `ctre-canfd` package is installed on the Systemcore
+- [ ] `SystemStats/Network/CAN2/FD` is true in AdvantageScope, and there is no "CAN FD didn't start" error
 - [ ] Every CAN device shows up in Phoenix Tuner, with the IDs from `DevBotConstants` and `DriveBaseConstants`
 - [ ] No errors in the driver station
 

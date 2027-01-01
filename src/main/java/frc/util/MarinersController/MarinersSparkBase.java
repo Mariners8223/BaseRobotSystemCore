@@ -129,7 +129,7 @@ public class MarinersSparkBase extends MarinersController {
      * @param name the name of the motor controller
      */
     public MarinersSparkBase(String name, ControllerLocation location, int id, boolean isBrushless, MotorType type) {
-        this(name, location, CanConfig.DEFAULT_PORT, id, isBrushless, type);
+        this(name, location, CanConfig.CLASSIC_PORT, id, isBrushless, type);
     }
 
     /**
@@ -144,6 +144,7 @@ public class MarinersSparkBase extends MarinersController {
      * @param type the type of motor controller
      */
     public MarinersSparkBase(String name, ControllerLocation location, CANPort canPort, int id, boolean isBrushless, MotorType type) {
+        CanConfig.checkClassicPort(canPort); // before super(), which already adds the motor to the control loop
         super(name, location);
 
         this.type = type;

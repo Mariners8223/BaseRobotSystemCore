@@ -14,7 +14,7 @@ Then update these, in this order:
 | Robot size and gyro ID | `DriveBaseConstants.java` |
 | Swerve motor IDs, encoder offsets, gear ratios, gains, max speed | `DevBotConstants.java` |
 | Camera names and positions | `CameraConstants` in `VisionConstants.java` |
-| CAN port, if it isn't `CAN_S0` | `CanConfig.java` |
+| CAN ports, if Phoenix 6 devices aren't on `CAN_S2` and the rest on `CAN_S4` | `CanConfig.java` |
 | Elastic dashboard | `src/main/deploy/ElasticLayout.json` |
 
 Field positions: 0,0 is the center of the field, and +X points at the blue wall. Convert positions measured

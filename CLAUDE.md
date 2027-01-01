@@ -47,7 +47,9 @@ Read the one that fits before you start:
 - Motor position is in rotations and velocity in rotations per SECOND, after the gear ratio.
   Convert RPM first. Drive motors use meters and meters per second.
 - Every command that moves something has to stop it when it ends. Motors keep their last reference.
-- CAN devices use `CanConfig.DEFAULT_PORT` unless given another port.
+- Phoenix 6 devices go on `CanConfig.CTRE_PORT` (CAN_S2, CAN FD). Everything else goes on `CanConfig.CLASSIC_PORT`
+  (CAN_S4, CAN 2.0), including PDH, PDP and pneumatics. A device without CAN FD can't share a bus with CAN FD.
+- `Robot` turns CAN FD on first. Don't create a CAN device before it, for example in a static field.
 
 ## Easy to get wrong
 - WPILib 2027 uses `org.wpilib.*`, not `edu.wpi.first.*`. Most online examples are older, so

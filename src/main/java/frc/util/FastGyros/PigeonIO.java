@@ -28,7 +28,7 @@ public class PigeonIO extends GyroIO{
 
 
     public PigeonIO(int canID) {
-        this(CanConfig.DEFAULT_PORT, canID);
+        this(CanConfig.CTRE_PORT, canID);
     }
 
     /**

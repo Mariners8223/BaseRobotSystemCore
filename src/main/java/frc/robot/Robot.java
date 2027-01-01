@@ -14,17 +14,20 @@ import org.littletonrobotics.junction.wpilog.WPILOGReader;
 import org.littletonrobotics.junction.wpilog.WPILOGWriter;
 
 import com.ctre.phoenix6.SignalLogger;
+import com.ctre.phoenix6.StatusCode;
 
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.net.WebServer;
 import org.wpilib.smartdashboard.Field2d;
 import org.wpilib.system.DataLogManager;
 import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.DriverStationErrors;
 import org.wpilib.driverstation.MatchState;
 import org.wpilib.system.Filesystem;
 import org.wpilib.telemetry.Telemetry;
 import org.wpilib.tunable.Tunables;
 import org.wpilib.command2.CommandScheduler;
+import frc.util.CanConfig;
 import frc.util.Elastic;
 
 
@@ -33,6 +36,16 @@ public class Robot extends LoggedRobot {
 
 
     public Robot() {
+        // has to stay first: the speed of the bus can't change after a CAN device was created
+        if (isReal()) {
+            StatusCode canFdStatus = CanConfig.enableCtreCanFd();
+            Logger.recordMetadata("CAN FD on " + CanConfig.CTRE_PORT, canFdStatus.getName());
+            if (!canFdStatus.isOK()) {
+                DriverStationErrors.reportError(
+                        "CAN FD didn't start on " + CanConfig.CTRE_PORT + ": " + canFdStatus.getName(), false);
+            }
+        }
+
         Logger.recordMetadata("ProjectName", "MyProject");
 
         // the real robot writes a log file, simulation only publishes, and replay runs an existing log file again
